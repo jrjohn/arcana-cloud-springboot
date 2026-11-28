@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.6](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.5...v1.4.6) (2026-11-28)
+
+
+### Bug Fixes
+
+* **deps:** update dependency autoprefixer to v10.7.1 ([#474](https://github.com/jrjohn/arcana-cloud-springboot/issues/474)) ([ae87eda](https://github.com/jrjohn/arcana-cloud-springboot/commit/ae87eda37d5cd60caf6f1fcc8dffb8c72898c546))
+* **deps:** update dependency org.graalvm.polyglot:js to v25.6.5.1 ([#468](https://github.com/jrjohn/arcana-cloud-springboot/issues/468)) ([633ebd8](https://github.com/jrjohn/arcana-cloud-springboot/commit/633ebd8d0134641aa426c40ff7ad1b22bfdb214f))
+
 ## [1.4.5](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.4...v1.4.5) (2026-11-28)
 
 
