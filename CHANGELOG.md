@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.7](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.6...v1.4.7) (2026-11-29)
+
+
+### Bug Fixes
+
+* **deps:** update dependency eslint to v10.16.0 ([#477](https://github.com/jrjohn/arcana-cloud-springboot/issues/477)) ([2b33ad5](https://github.com/jrjohn/arcana-cloud-springboot/commit/2b33ad579b0fa94fc9d000b7f637a858a37c0862))
+* **deps:** update gradle to v9.9.3 ([#476](https://github.com/jrjohn/arcana-cloud-springboot/issues/476)) ([9f54b66](https://github.com/jrjohn/arcana-cloud-springboot/commit/9f54b66eaccc7aa1e081bdf72c8dd9f820bdbaea))
+
 ## [1.4.6](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.5...v1.4.6) (2026-11-28)
 
 
