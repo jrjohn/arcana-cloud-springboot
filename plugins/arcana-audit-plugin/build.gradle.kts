@@ -33,7 +33,7 @@ dependencies {
     // Spring (provided by host)
     compileOnly("org.springframework:spring-web:7.0.10")
     compileOnly("org.springframework:spring-context:7.0.10")
-    compileOnly("org.springframework.data:spring-data-jpa:4.1.2")
+    compileOnly("org.springframework.data:spring-data-jpa:4.2.0")
 
     // Logging
     compileOnly("org.slf4j:slf4j-api:2.0.20")
