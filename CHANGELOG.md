@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.10](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.9...v1.4.10) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @hookform/resolvers to v7.0.10 ([#489](https://github.com/jrjohn/arcana-cloud-springboot/issues/489)) ([8a6841a](https://github.com/jrjohn/arcana-cloud-springboot/commit/8a6841ad21bb55501e104c807b99cf8e3dbcd8f2))
+* **deps:** update spring core to v7.1.0 ([#490](https://github.com/jrjohn/arcana-cloud-springboot/issues/490)) ([0de4301](https://github.com/jrjohn/arcana-cloud-springboot/commit/0de43010b480bf12c40a5374f8a280a517e9f757))
+
 ## [1.4.9](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.8...v1.4.9) (2026-11-30)
 
 
