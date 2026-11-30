@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.9](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.8...v1.4.9) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** update mockito monorepo to v5.25.0 ([#485](https://github.com/jrjohn/arcana-cloud-springboot/issues/485)) ([de020eb](https://github.com/jrjohn/arcana-cloud-springboot/commit/de020eb4d242e2e048fc46d7f3c5694a306c6ccf))
+* **deps:** update redis docker tag to v8.12 ([#486](https://github.com/jrjohn/arcana-cloud-springboot/issues/486)) ([3b00df9](https://github.com/jrjohn/arcana-cloud-springboot/commit/3b00df9ee9cffef6cba5b86699fcb3dc6057cc76))
+
 ## [1.4.8](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.7...v1.4.8) (2026-11-29)
 
 
