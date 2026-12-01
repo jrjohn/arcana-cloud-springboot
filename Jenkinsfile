@@ -226,8 +226,9 @@ pipeline {
             // Arcana rules. BLOCKING MODE (P3): critical = build fails; below threshold only = UNSTABLE;
             // the report is archived either way. Same DinD-safe shape as Architecture Qube below.
             steps {
-                script {
-                    def sqRc = sh(returnStatus: true, script: """
+                withCredentials([usernamePassword(credentialsId: 'github-credentials', usernameVariable: 'SQ_GH_USER', passwordVariable: 'GITHUB_TOKEN')]) {
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    sh """
                         SQ="arcana-safe-qube-\$(printf '%s' "\${BRANCH_NAME}-\${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
                         trap 'docker rm -fv "\$SQ" >/dev/null 2>&1 || true' EXIT
                         docker rm -fv "\$SQ" 2>/dev/null || true
@@ -237,7 +238,7 @@ pipeline {
                         docker image inspect "\$SQ_IMG" >/dev/null 2>&1 || docker pull -q "\$SQ_IMG" >/dev/null \\
                             || { echo "\$SQ_IMG not pullable — NOT a pass"; exit 1; }
                         docker create --name "\$SQ" -v /src -v /output "\$SQ_IMG" \\
-                            scan /src --framework cloud-springboot --ci --format json,markdown,sarif -o /output >/dev/null
+                            scan /src --framework cloud-springboot --ci --format json,markdown,sarif,pr-comment -o /output >/dev/null
                         tar --exclude=./.git --exclude=./target --exclude=./node_modules --exclude=./build \\
                             --exclude=./.gradle --exclude=./coverage --exclude=./.scannerwork \\
                             --exclude=./arch-qube-reports --exclude=./safe-qube-reports \\
@@ -248,6 +249,12 @@ pipeline {
                         set -e
                         mkdir -p safe-qube-reports
                         docker cp "\$SQ":/output/. safe-qube-reports/ 2>/dev/null || true
+                        # PR builds: one summary comment on the PR (edited on each build). Token via env NAME only.
+                        if [ -n "\${CHANGE_ID:-}" ]; then
+                            SQ_REPO=\$(printf '%s' "\${CHANGE_URL:-}" | sed -E 's#https://github.com/([^/]+/[^/]+)/pull/.*#\\1#')
+                            docker run --rm -e GITHUB_TOKEN --volumes-from "\$SQ" "\$SQ_IMG" \\
+                                pr-comment /output/safe-qube-pr-comment.md --repo "\$SQ_REPO" --pr "\$CHANGE_ID" || true
+                        fi
                         exit \$SQ_RC
                     """)
                     archiveArtifacts artifacts: 'safe-qube-reports/**', allowEmptyArchive: true
@@ -259,6 +266,8 @@ pipeline {
                         error("safe-qube: critical finding or scan failure (exit ${sqRc}) — see safe-qube-reports")
                     }
                 }
+                }
+                archiveArtifacts artifacts: 'safe-qube-reports/**', allowEmptyArchive: true
             }
         }
 
