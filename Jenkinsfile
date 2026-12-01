@@ -227,8 +227,8 @@ pipeline {
             // the report is archived either way. Same DinD-safe shape as Architecture Qube below.
             steps {
                 withCredentials([usernamePassword(credentialsId: 'github-credentials', usernameVariable: 'SQ_GH_USER', passwordVariable: 'GITHUB_TOKEN')]) {
-                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
-                    sh """
+                script {
+                    def sqRc = sh(returnStatus: true, script: """
                         SQ="arcana-safe-qube-\$(printf '%s' "\${BRANCH_NAME}-\${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
                         trap 'docker rm -fv "\$SQ" >/dev/null 2>&1 || true' EXIT
                         docker rm -fv "\$SQ" 2>/dev/null || true
@@ -267,7 +267,6 @@ pipeline {
                     }
                 }
                 }
-                archiveArtifacts artifacts: 'safe-qube-reports/**', allowEmptyArchive: true
             }
         }
 
