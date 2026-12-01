@@ -97,6 +97,7 @@ pipeline {
             options { lock('ci-springboot-layered') }
             steps {
                 sh '''
+                    export CI_JWT_SECRET="$(openssl rand -hex 32)"
                     docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true
                     docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true
                     docker rm -f arcana-ci-mysql-http arcana-ci-redis-http arcana-ci-service-http arcana-ci-controller-http arcana-ci-mysql-grpc arcana-ci-redis-grpc arcana-ci-repository-grpc arcana-ci-service-grpc arcana-ci-controller-grpc 2>/dev/null || true
@@ -111,7 +112,7 @@ pipeline {
             post {
                 always {
                     dir('deployment/layered') {
-                        sh 'docker compose -p arcana-ci-http -f docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true'
+                        sh 'CI_JWT_SECRET=unused docker compose -p arcana-ci-http -f docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true'
                     }
                 }
             }
@@ -123,6 +124,7 @@ pipeline {
             options { lock('ci-springboot-layered') }
             steps {
                 sh '''
+                    export CI_JWT_SECRET="$(openssl rand -hex 32)"
                     docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true
                     docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true
                     docker rm -f arcana-ci-mysql-http arcana-ci-redis-http arcana-ci-service-http arcana-ci-controller-http arcana-ci-mysql-grpc arcana-ci-redis-grpc arcana-ci-repository-grpc arcana-ci-service-grpc arcana-ci-controller-grpc 2>/dev/null || true
@@ -137,7 +139,7 @@ pipeline {
             post {
                 always {
                     dir('deployment/layered') {
-                        sh 'docker compose -p arcana-ci-grpc -f docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true'
+                        sh 'CI_JWT_SECRET=unused docker compose -p arcana-ci-grpc -f docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true'
                     }
                 }
             }
@@ -221,12 +223,12 @@ pipeline {
 
         stage("Safe Qube") {
             // safe-qube (jrjohn/arcana-safe-qube): secrets, dependency CVEs, container/IaC config and
-            // Arcana rules. OBSERVE MODE (P2): a failing scan marks this stage UNSTABLE and keeps the
-            // build green; the report is archived. Same DinD-safe shape as Architecture Qube below.
+            // Arcana rules. BLOCKING MODE (P3): critical = build fails; below threshold only = UNSTABLE;
+            // the report is archived either way. Same DinD-safe shape as Architecture Qube below.
             steps {
                 withCredentials([usernamePassword(credentialsId: 'github-credentials', usernameVariable: 'SQ_GH_USER', passwordVariable: 'GITHUB_TOKEN')]) {
-                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
-                    sh """
+                script {
+                    def sqRc = sh(returnStatus: true, script: """
                         SQ="arcana-safe-qube-\$(printf '%s' "\${BRANCH_NAME}-\${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
                         trap 'docker rm -fv "\$SQ" >/dev/null 2>&1 || true' EXIT
                         docker rm -fv "\$SQ" 2>/dev/null || true
@@ -254,10 +256,20 @@ pipeline {
                                 pr-comment /output/safe-qube-pr-comment.md --repo "\$SQ_REPO" --pr "\$CHANGE_ID" || true
                         fi
                         exit \$SQ_RC
-                    """
+                    """)
+                    archiveArtifacts artifacts: 'safe-qube-reports/**', allowEmptyArchive: true
+                    // BLOCKING (P3): a critical finding, or a scan that could not run, fails the build;
+                    // below threshold without a critical is a warning (UNSTABLE). Exit codes: safe-qube 0.6.0.
+                    if (sqRc == 3) {
+                        // stage-only warning: a build marked UNSTABLE is reported to GitHub as a FAILED check
+                        catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                            error('safe-qube: below threshold (no critical) — see safe-qube-reports')
+                        }
+                    } else if (sqRc != 0) {
+                        error("safe-qube: critical finding or scan failure (exit ${sqRc}) — see safe-qube-reports")
+                    }
                 }
                 }
-                archiveArtifacts artifacts: 'safe-qube-reports/**', allowEmptyArchive: true
             }
         }
 
