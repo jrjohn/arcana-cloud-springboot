@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.13](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.12...v1.4.13) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.86.0 ([#498](https://github.com/jrjohn/arcana-cloud-springboot/issues/498)) ([f13a7ad](https://github.com/jrjohn/arcana-cloud-springboot/commit/f13a7ada7ad873c671f8d3a0d79fd4321fd97ebd))
+
 ## [1.4.12](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.11...v1.4.12) (2026-12-02)
 
 
