@@ -50,3 +50,8 @@ temp/
 
 # arch-qube reports (tools/arch-check.sh, Jenkins stage "Architecture Qube")
 arch-qube-reports/
+
+# Eclipse/IDE build output and captured API test runs (contain bearer tokens)
+bin/
+**/bin/main/
+docs/**/api-test-results-*.json

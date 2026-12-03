@@ -16,6 +16,9 @@ ENV DEPLOYMENT_MODE=monolithic
 ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+UseG1GC"
 ENV SPRING_PROFILES_ACTIVE=monolithic
 
+RUN addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app \
+    && mkdir -p /app/plugins && chown -R 10001:10001 /app
+USER 10001:10001
 EXPOSE 8080 9090
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \

@@ -29,9 +29,21 @@ spec:
       labels:
         app: mysql
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: mysql
         image: mysql:8.0
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
         env:
         - name: MYSQL_ROOT_PASSWORD
           value: ci_root
@@ -49,6 +61,20 @@ spec:
           initialDelaySeconds: 15
           periodSeconds: 5
           failureThreshold: 12
+        volumeMounts:
+        - name: mysql-data
+          mountPath: /var/lib/mysql
+        - name: mysql-run
+          mountPath: /var/run/mysqld
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: mysql-data
+        emptyDir: {}
+      - name: mysql-run
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -78,9 +104,21 @@ spec:
       labels:
         app: redis
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: redis
         image: redis:7.0-alpine
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
         ports:
         - containerPort: 6379
         readinessProbe:
@@ -89,6 +127,12 @@ spec:
           initialDelaySeconds: 5
           periodSeconds: 3
           failureThreshold: 6
+        volumeMounts:
+        - name: redis-data
+          mountPath: /data
+      volumes:
+      - name: redis-data
+        emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -118,9 +162,21 @@ spec:
       labels:
         app: arcana-ci-repository
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: app
         image: arcana-cloud-java:ci
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
         imagePullPolicy: Never
         env:
         - name: DEPLOYMENT_MODE
@@ -174,6 +230,16 @@ spec:
           initialDelaySeconds: 60
           periodSeconds: 15
           failureThreshold: 5
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: app-plugins
+          mountPath: /app/plugins
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: app-plugins
+        emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -207,9 +273,21 @@ spec:
       labels:
         app: arcana-ci-service
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: app
         image: arcana-cloud-java:ci
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
         imagePullPolicy: Never
         env:
         - name: DEPLOYMENT_MODE
@@ -261,6 +339,16 @@ spec:
           initialDelaySeconds: 30
           periodSeconds: 10
           failureThreshold: 18
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: app-plugins
+          mountPath: /app/plugins
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: app-plugins
+        emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -294,9 +382,21 @@ spec:
       labels:
         app: arcana-ci-controller
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: app
         image: arcana-cloud-java:ci
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
         imagePullPolicy: Never
         env:
         - name: DEPLOYMENT_MODE
@@ -341,6 +441,16 @@ spec:
           initialDelaySeconds: 30
           periodSeconds: 10
           failureThreshold: 12
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: app-plugins
+          mountPath: /app/plugins
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: app-plugins
+        emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

@@ -18,9 +18,21 @@ spec:
         app: arcana-repository
         layer: repository
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: repository
         image: arcana-cloud-java:latest
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
         imagePullPolicy: Always
         ports:
         - containerPort: 8082
@@ -84,3 +96,13 @@ spec:
           periodSeconds: 5
           timeoutSeconds: 3
           failureThreshold: 3
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: app-plugins
+          mountPath: /app/plugins
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: app-plugins
+        emptyDir: {}

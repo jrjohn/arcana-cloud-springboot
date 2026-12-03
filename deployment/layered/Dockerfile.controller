@@ -18,6 +18,9 @@ ENV COMMUNICATION_PROTOCOL=grpc
 ENV JAVA_OPTS="-Xmx256m -Xms128m -XX:+UseG1GC"
 ENV SPRING_PROFILES_ACTIVE=layered
 
+RUN addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app \
+    && mkdir -p /app/plugins && chown -R 10001:10001 /app
+USER 10001:10001
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
