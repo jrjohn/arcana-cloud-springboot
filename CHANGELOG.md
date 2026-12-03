@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.14](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.13...v1.4.14) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** update dependency eslint-config-next to v16.5.0 ([#501](https://github.com/jrjohn/arcana-cloud-springboot/issues/501)) ([82a2841](https://github.com/jrjohn/arcana-cloud-springboot/commit/82a2841421ab59a4b0d350a73e516fa638123a8f))
+
 ## [1.4.13](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.12...v1.4.13) (2026-12-02)
 
 
