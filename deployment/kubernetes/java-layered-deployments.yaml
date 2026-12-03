@@ -41,7 +41,8 @@ metadata:
 type: Opaque
 stringData:
   SPRING_DATASOURCE_PASSWORD: "arcana_pass"
-  JWT_SECRET: "your-256-bit-secret-key-change-this-in-production-must-be-at-least-32-characters"
+  # Not committed: render with `JWT_SECRET=$(openssl rand -hex 32) envsubst < this-file | kubectl apply -f -`
+  JWT_SECRET: "${JWT_SECRET}"
 
 ---
 # Service Layer Deployment
@@ -65,9 +66,21 @@ spec:
         app: arcana-java-layered
         layer: service
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: app
         image: arcana-cloud-java:latest
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
         imagePullPolicy: Never
         ports:
         - containerPort: 8080
@@ -107,6 +120,16 @@ spec:
           periodSeconds: 5
           timeoutSeconds: 3
           failureThreshold: 3
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: app-plugins
+          mountPath: /app/plugins
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: app-plugins
+        emptyDir: {}
 
 ---
 # Controller Layer Deployment
@@ -130,9 +153,21 @@ spec:
         app: arcana-java-layered
         layer: controller
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: app
         image: arcana-cloud-java:latest
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
         imagePullPolicy: Never
         ports:
         - containerPort: 8080
@@ -168,6 +203,16 @@ spec:
           periodSeconds: 5
           timeoutSeconds: 3
           failureThreshold: 3
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: app-plugins
+          mountPath: /app/plugins
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: app-plugins
+        emptyDir: {}
 
 ---
 # Service Layer Service (internal gRPC)

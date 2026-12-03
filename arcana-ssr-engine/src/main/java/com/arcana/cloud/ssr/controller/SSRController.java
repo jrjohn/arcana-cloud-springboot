@@ -122,7 +122,7 @@ public class SSRController {
 
         if (!ssrEngine.isFrameworkAvailable(ssrFramework)) {
             return ResponseEntity.status(503)
-                .body("<html><body><h1>" + framework + " SSR not available</h1></body></html>");
+                .body("<html><body><h1>" + ssrFramework.name() + " SSR not available</h1></body></html>");
         }
 
         Long userId = getUserIdFromRequest(request);

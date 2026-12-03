@@ -251,7 +251,7 @@ public class AuditRepository {
         Instant startOfDay = Instant.now().truncatedTo(ChronoUnit.DAYS);
 
         if (useDatabase) {
-            return countFromDatabase("timestamp >= ?", startOfDay);
+            return countFromDatabase(startOfDay);
         } else {
             return memoryStore.values().stream()
                 .filter(e -> e.getTimestamp().isAfter(startOfDay))
@@ -264,27 +264,27 @@ public class AuditRepository {
      */
     public long countTotal() {
         if (useDatabase) {
-            return countFromDatabase(null, (Object[]) null);
+            return countFromDatabase(null);
         } else {
             return memoryStore.size();
         }
     }
 
-    private long countFromDatabase(String whereClause, Object... params) {
-        String sql = "SELECT COUNT(*) FROM " + TABLE_NAME;
-        if (whereClause != null) {
-            sql += " WHERE " + whereClause;
-        }
+    private static final String COUNT_ALL_SQL = "SELECT COUNT(*) FROM " + TABLE_NAME;
+    private static final String COUNT_SINCE_SQL = COUNT_ALL_SQL + " WHERE timestamp >= ?";
+
+    /**
+     * Counts rows, optionally only those at or after {@code since}.
+     * SQL is chosen from fixed constants; the only variable part is bound as a parameter.
+     */
+    private long countFromDatabase(Instant since) {
+        String sql = since == null ? COUNT_ALL_SQL : COUNT_SINCE_SQL;
 
         try (Connection conn = dataSource.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
-            for (int i = 0; i < params.length; i++) {
-                if (params[i] instanceof Instant) {
-                    stmt.setTimestamp(i + 1, Timestamp.from((Instant) params[i]));
-                } else {
-                    stmt.setObject(i + 1, params[i]);
-                }
+            if (since != null) {
+                stmt.setTimestamp(1, Timestamp.from(since));
             }
 
             try (ResultSet rs = stmt.executeQuery()) {
