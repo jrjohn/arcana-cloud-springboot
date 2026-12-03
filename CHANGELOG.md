@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.15](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.14...v1.4.15) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** update dependency axios to v1.22.0 ([#500](https://github.com/jrjohn/arcana-cloud-springboot/issues/500)) ([8979eb7](https://github.com/jrjohn/arcana-cloud-springboot/commit/8979eb73c83df0b74232d3afbd55d20d1042321d))
+
 ## [1.4.14](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.13...v1.4.14) (2026-12-03)
 
 
