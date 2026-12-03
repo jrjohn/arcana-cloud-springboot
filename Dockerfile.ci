@@ -23,7 +23,6 @@ COPY plugins plugins
 COPY src src
 COPY config config
 COPY arcana-web arcana-web
-COPY bin bin
 
 RUN gradle build -x test --no-daemon
 
