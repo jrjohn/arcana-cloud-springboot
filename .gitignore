@@ -55,3 +55,4 @@ arch-qube-reports/
 bin/
 **/bin/main/
 docs/**/api-test-results-*.json
+safe-qube-dast-reports/
