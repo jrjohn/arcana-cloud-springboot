@@ -30,7 +30,7 @@ public class UserUpdateRequest {
     @Size(max = 50, message = "Last name must not exceed 50 characters")
     private String lastName;
 
-    private Boolean isActive;
+    private Boolean isActive; // safe-qube:allow(java-privileged-field-in-request-dto) admin-only: UserUpdateAuthorizer rejects non-admins (403), proven live by .safe-qube-authz.yaml until=2027-12-01
 
-    private Boolean isVerified;
+    private Boolean isVerified; // safe-qube:allow(java-privileged-field-in-request-dto) admin-only: UserUpdateAuthorizer rejects non-admins (403), proven live by .safe-qube-authz.yaml until=2027-12-01
 }
