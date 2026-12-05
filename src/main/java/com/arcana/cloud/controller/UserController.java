@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import com.arcana.cloud.security.UserUpdateAuthorizer;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,6 +38,7 @@ public class UserController {
 
     private final UserService userService;
     private final UserMapper userMapper;
+    private final UserUpdateAuthorizer userUpdateAuthorizer;
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
@@ -77,6 +79,7 @@ public class UserController {
     public ResponseEntity<ApiResponse<UserResponse>> updateUser(
             @PathVariable Long id,
             @Valid @RequestBody UserUpdateRequest request) {
+        userUpdateAuthorizer.checkPrivilegedFields(request);
         User user = userMapper.fromUpdateRequest(request);
         User updatedUser = userService.updateUser(id, user);
         UserResponse response = userMapper.toResponse(updatedUser);
