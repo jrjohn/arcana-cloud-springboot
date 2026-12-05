@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.4.17](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.16...v1.4.17) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ci:** DAST 的 ZAP 寫不進 /zap/wrk(先 chown 給 zap 使用者) ([d65c06f](https://github.com/jrjohn/arcana-cloud-springboot/commit/d65c06f7815aa866ad2d957b2491d83a27f14bc7))
+* **deps:** update dependency @hookform/resolvers to v7.0.12 ([#509](https://github.com/jrjohn/arcana-cloud-springboot/issues/509)) ([79f17ad](https://github.com/jrjohn/arcana-cloud-springboot/commit/79f17ad07f16b0aac088b0b601942ecb7d78bd78))
+* **security:** 一般使用者不能改自己的 isVerified/isActive(mass assignment) ([#510](https://github.com/jrjohn/arcana-cloud-springboot/issues/510)) ([74ef65e](https://github.com/jrjohn/arcana-cloud-springboot/commit/74ef65e396dd5a0ed933f41e734625440fffb81b))
+
 ## [1.4.16](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.15...v1.4.16) (2026-12-03)
 
 
