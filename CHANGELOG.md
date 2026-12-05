@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.18](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.17...v1.4.18) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update dependency lucide-react to v1.88.0 ([#514](https://github.com/jrjohn/arcana-cloud-springboot/issues/514)) ([927b2c6](https://github.com/jrjohn/arcana-cloud-springboot/commit/927b2c67011db856675ff11b8e4451de97da530d))
+* **security:** /internal/** 需服務間 token(不再只靠網路隔離) ([905111d](https://github.com/jrjohn/arcana-cloud-springboot/commit/905111d1acec4673bbdf1b7765655df9f7001c61))
+
 ## [1.4.17](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.16...v1.4.17) (2026-12-05)
 
 
