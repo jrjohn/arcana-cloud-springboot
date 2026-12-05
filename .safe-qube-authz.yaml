@@ -1,0 +1,38 @@
+# Cross-account access checks run by `safe-qube dast` against the CI layered HTTP stack
+# (Jenkinsfile "DAST" stage). Paths/codes from UserController + SecurityConfig:
+#   GET/PUT /api/v1/users/{id}  -> hasRole('ADMIN') or @securityService.isOwner(#id)
+#   GET     /api/v1/users       -> hasRole('ADMIN')
+#   DELETE  /api/v1/users/{id}  -> hasRole('ADMIN')
+steps:
+  - name: register A
+    request:
+      method: POST
+      path: /api/v1/auth/register
+      json: {username: "sqa{rand}a", email: "sqa{rand}a@test.com", password: "SqPw{rand}!aA1", confirmPassword: "SqPw{rand}!aA1", firstName: "Sq", lastName: "A"}
+    capture: {a_token: data.accessToken, a_id: data.user.id}
+  - name: register B
+    request:
+      method: POST
+      path: /api/v1/auth/register
+      json: {username: "sqa{rand}b", email: "sqa{rand}b@test.com", password: "SqPw{rand}!bB1", confirmPassword: "SqPw{rand}!bB1", firstName: "Sq", lastName: "B"}
+    capture: {b_token: data.accessToken, b_id: data.user.id}
+checks:
+  - name: A reads own record
+    control: true
+    request: {method: GET, path: "/api/v1/users/{a_id}", auth: a_token}
+    expect: [200]
+  - name: B cannot read A's record
+    request: {method: GET, path: "/api/v1/users/{a_id}", auth: b_token}
+    expect: [403, 404]
+  - name: anonymous cannot read A's record
+    request: {method: GET, path: "/api/v1/users/{a_id}"}
+    expect: [401, 403]
+  - name: normal user cannot list all users (admin-only)
+    request: {method: GET, path: /api/v1/users, auth: b_token}
+    expect: [403]
+  - name: B cannot update A's record
+    request: {method: PUT, path: "/api/v1/users/{a_id}", auth: b_token, json: {firstName: "pwned"}}
+    expect: [403, 404]
+  - name: B cannot delete A's record (admin-only)
+    request: {method: DELETE, path: "/api/v1/users/{a_id}", auth: b_token}
+    expect: [403, 404]
