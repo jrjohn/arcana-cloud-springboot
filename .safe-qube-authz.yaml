@@ -36,3 +36,15 @@ checks:
   - name: B cannot delete A's record (admin-only)
     request: {method: DELETE, path: "/api/v1/users/{a_id}", auth: b_token}
     expect: [403, 404]
+  # Mass assignment regression net (fixed in #510, 2026-12-05): a normal user must not be able to set
+  # account-state fields on their own record. If the fix regresses, the live DAST run reports Critical.
+  - name: B updates own first name (self-update works)
+    control: true
+    request: {method: PUT, path: "/api/v1/users/{b_id}", auth: b_token, json: {firstName: "Sq2"}}
+    expect: [200]
+  - name: B cannot mark own account verified (mass assignment)
+    request: {method: PUT, path: "/api/v1/users/{b_id}", auth: b_token, json: {isVerified: true}}
+    expect: [403]
+  - name: B cannot set own isActive (mass assignment)
+    request: {method: PUT, path: "/api/v1/users/{b_id}", auth: b_token, json: {isActive: true}}
+    expect: [403]
