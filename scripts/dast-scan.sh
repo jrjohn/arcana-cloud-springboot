@@ -40,6 +40,9 @@ done
 docker create --name "$ZAP" --network "$NET" -v /zap/wrk "$ZAP_IMG" \
     zap-api-scan.py -t "${BASE_URL}/v3/api-docs" -f openapi -J zap.json -I -T 10 \
     -z "-config scanner.maxScanDurationInMins=8" >/dev/null
+# the anonymous /zap/wrk volume is root-owned; ZAP runs as user zap and could not write zap.json
+# (PR #508 first CI run: "Permission denied: '/zap/wrk/zap.json'") — hand it to zap first.
+docker run --rm -u 0 --volumes-from "$ZAP" --entrypoint chown "$ZAP_IMG" zap:zap /zap/wrk
 docker start -a "$ZAP"
 echo "DAST: zap exit $?"
 docker cp "$ZAP":/zap/wrk/zap.json "$WORK/zap.json" 2>/dev/null \
