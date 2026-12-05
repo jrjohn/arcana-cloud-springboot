@@ -196,6 +196,11 @@ spec:
           value: "true"
         - name: JWT_SECRET
           value: "ci-test-secret-key-32-chars-long-ok"
+        - name: INTERNAL_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: arcana-ci-internal
+              key: internal.service.token
         - name: SPRING_AUTOCONFIGURE_EXCLUDE
           value: "org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration,org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration,org.springframework.boot.autoconfigure.data.mongo.MongoRepositoriesAutoConfiguration"
         - name: MANAGEMENT_HEALTH_DEFAULTS_ENABLED
@@ -302,6 +307,11 @@ spec:
           value: "false"
         - name: JWT_SECRET
           value: "ci-test-secret-key-32-chars-long-ok"
+        - name: INTERNAL_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: arcana-ci-internal
+              key: internal.service.token
         - name: SPRING_AUTOCONFIGURE_EXCLUDE
           value: "org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration,org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration,org.springframework.boot.autoconfigure.data.mongo.MongoRepositoriesAutoConfiguration"
         - name: MANAGEMENT_HEALTH_DEFAULTS_ENABLED

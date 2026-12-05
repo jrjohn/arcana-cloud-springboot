@@ -83,5 +83,8 @@ metadata:
 type: Opaque
 stringData:
   jwt.secret: "your-super-secret-jwt-key-change-in-production"
+  # Shared service-to-service token for /internal/** (>= 32 chars, required in HTTP layered mode).
+  # Render: INTERNAL_SERVICE_TOKEN=$(openssl rand -hex 32) envsubst < config-http.yaml | kubectl apply -f -
+  internal.service.token: "${INTERNAL_SERVICE_TOKEN}"
   database.username: "arcana"
   database.password: "arcana_password"

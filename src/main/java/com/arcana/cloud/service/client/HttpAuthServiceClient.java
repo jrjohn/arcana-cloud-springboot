@@ -7,6 +7,7 @@ import com.arcana.cloud.dto.response.ApiResponse;
 import com.arcana.cloud.dto.response.AuthResponse;
 import com.arcana.cloud.exception.UnauthorizedException;
 import com.arcana.cloud.service.AuthService;
+import com.arcana.cloud.security.InternalServiceToken;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
@@ -35,8 +36,10 @@ public class HttpAuthServiceClient implements AuthService {
 
     private final RestTemplate restTemplate;
 
-    public HttpAuthServiceClient() {
+    public HttpAuthServiceClient(InternalServiceToken internalServiceToken) {
         this.restTemplate = new RestTemplate();
+        this.restTemplate.getInterceptors().add(
+            new InternalServiceTokenInterceptor(internalServiceToken));
     }
 
     @Override

@@ -1,6 +1,9 @@
 package com.arcana.cloud.config;
 
+import com.arcana.cloud.security.InternalServiceToken;
+import com.arcana.cloud.security.InternalServiceTokenFilter;
 import com.arcana.cloud.security.JwtAuthenticationFilter;
+import org.springframework.beans.factory.ObjectProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -35,6 +38,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final UserDetailsService userDetailsService;
+    private final ObjectProvider<InternalServiceToken> internalServiceToken;
 
     @Value("${cors.allowed-origins:*}")
     private String allowedOrigins;
@@ -62,7 +66,7 @@ public class SecurityConfig {
     };
 
     private static final String[] INTERNAL_ENDPOINTS = {
-        "/internal/**"  // Internal service-to-service communication - restrict to network level
+        "/internal/**"  // Service-to-service: requires X-Internal-Token (InternalServiceTokenFilter)
     };
 
     @Bean
@@ -93,11 +97,14 @@ public class SecurityConfig {
                 .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                 .requestMatchers("/actuator/**").authenticated()
-                .requestMatchers(INTERNAL_ENDPOINTS).permitAll()  // Network-level security via Docker isolation
+                .requestMatchers(INTERNAL_ENDPOINTS).hasRole(InternalServiceTokenFilter.ROLE)
                 .anyRequest().authenticated()
             )
             .authenticationProvider(authenticationProvider())
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            // Runs after the JWT filter so a user JWT can never satisfy /internal/**
+            .addFilterAfter(new InternalServiceTokenFilter(internalServiceToken),
+                JwtAuthenticationFilter.class);
 
         return http.build();
     }

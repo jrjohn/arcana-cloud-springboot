@@ -76,6 +76,11 @@ spec:
             secretKeyRef:
               name: arcana-secrets
               key: jwt.secret
+        - name: INTERNAL_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: arcana-secrets
+              key: internal.service.token
         # Plugin configuration
         - name: ARCANA_PLUGIN_ENABLED
           value: "true"
