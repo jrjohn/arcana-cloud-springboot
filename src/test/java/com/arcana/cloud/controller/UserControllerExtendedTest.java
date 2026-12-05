@@ -167,6 +167,54 @@ class UserControllerExtendedTest {
             .andExpect(jsonPath("$.data.firstName").value("NewFirst"));
     }
 
+    // ==================== mass assignment (CWE-915) ====================
+
+    @Test
+    void testUpdateUser_AsOwner_SetsOwnVerified_Forbidden() throws Exception {
+        UserUpdateRequest request = UserUpdateRequest.builder().isVerified(true).build();
+
+        mockMvc.perform(put("/api/v1/users/1")
+                .header("Authorization", "Bearer " + userToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(request)))
+            .andExpect(status().isForbidden());
+
+        org.mockito.Mockito.verify(userService, org.mockito.Mockito.never()).updateUser(anyLong(), any(User.class));
+        org.junit.jupiter.api.Assertions.assertFalse(testUser.getIsVerified());
+    }
+
+    @Test
+    void testUpdateUser_AsOwner_SetsOwnActive_WithNameChange_Forbidden() throws Exception {
+        UserUpdateRequest request = UserUpdateRequest.builder().firstName("Sneaky").isActive(true).build();
+
+        mockMvc.perform(put("/api/v1/users/1")
+                .header("Authorization", "Bearer " + userToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(request)))
+            .andExpect(status().isForbidden());
+
+        org.mockito.Mockito.verify(userService, org.mockito.Mockito.never()).updateUser(anyLong(), any(User.class));
+    }
+
+    @Test
+    void testUpdateUser_AsAdmin_SetsVerified_PassedToService() throws Exception {
+        UserUpdateRequest request = UserUpdateRequest.builder().isVerified(true).build();
+        User verified = User.builder().id(1L).username("testuser").email("test@example.com")
+            .role(UserRole.USER).isActive(true).isVerified(true).build();
+        when(userService.updateUser(anyLong(), any(User.class))).thenReturn(verified);
+
+        mockMvc.perform(put("/api/v1/users/1")
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(request)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.isVerified").value(true));
+
+        org.mockito.Mockito.verify(userService).updateUser(
+            org.mockito.ArgumentMatchers.eq(1L),
+            org.mockito.ArgumentMatchers.argThat(u -> Boolean.TRUE.equals(u.getIsVerified())));
+    }
+
     @Test
     void testUpdateUser_AsUser_OtherUser_Forbidden() throws Exception {
         // Regular user trying to update someone else — @PreAuthorize denies it
