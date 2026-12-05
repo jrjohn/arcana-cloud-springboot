@@ -98,6 +98,13 @@ echo "  ✓ Image loaded"
 # ── 3. Apply K8s manifests ───────────────────────────────────
 echo ""
 echo "▶ [3/6] Applying K8s manifests..."
+if [ "${MODE}" = "http" ]; then
+    # Shared service-to-service token for /internal/** — random per run, never echoed
+    kubectl create namespace "${NS}" --dry-run=client -o yaml | kubectl apply -f -
+    kubectl -n "${NS}" create secret generic arcana-ci-internal \
+        --from-literal=internal.service.token="$(openssl rand -hex 32)" \
+        --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+fi
 kubectl apply -f "${MANIFEST}"
 echo "  ✓ Manifests applied (namespace: ${NS})"
 

@@ -1,5 +1,6 @@
 package com.arcana.cloud.service.client;
 
+import com.arcana.cloud.security.InternalServiceToken;
 import com.arcana.cloud.dto.request.LoginRequest;
 import com.arcana.cloud.dto.request.RefreshTokenRequest;
 import com.arcana.cloud.dto.request.RegisterRequest;
@@ -34,7 +35,7 @@ class HttpAuthServiceClientTest {
 
     @BeforeEach
     void setUp() {
-        client = new HttpAuthServiceClient();
+        client = new HttpAuthServiceClient(new InternalServiceToken("t".repeat(32)));
         restTemplate = mock(RestTemplate.class);
         ReflectionTestUtils.setField(client, "serviceUrl", BASE_URL);
         ReflectionTestUtils.setField(client, "restTemplate", restTemplate);

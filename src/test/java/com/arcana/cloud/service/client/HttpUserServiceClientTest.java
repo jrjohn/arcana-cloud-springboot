@@ -1,5 +1,6 @@
 package com.arcana.cloud.service.client;
 
+import com.arcana.cloud.security.InternalServiceToken;
 import com.arcana.cloud.dto.response.ApiResponse;
 import com.arcana.cloud.dto.response.PagedResponse;
 import com.arcana.cloud.dto.response.UserResponse;
@@ -50,7 +51,7 @@ class HttpUserServiceClientTest {
 
     @BeforeEach
     void setUp() {
-        client = new HttpUserServiceClient();
+        client = new HttpUserServiceClient(new InternalServiceToken("t".repeat(32)));
         restTemplate = mock(RestTemplate.class);
         ReflectionTestUtils.setField(client, "serviceUrl", BASE_URL);
         ReflectionTestUtils.setField(client, "usersApiPath", USERS_PATH);

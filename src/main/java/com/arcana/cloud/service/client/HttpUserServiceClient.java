@@ -7,6 +7,7 @@ import com.arcana.cloud.entity.User;
 import com.arcana.cloud.entity.UserRole;
 import com.arcana.cloud.exception.ResourceNotFoundException;
 import com.arcana.cloud.service.UserService;
+import com.arcana.cloud.security.InternalServiceToken;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
@@ -41,8 +42,10 @@ public class HttpUserServiceClient implements UserService {
 
     private final RestTemplate restTemplate;
 
-    public HttpUserServiceClient() {
+    public HttpUserServiceClient(InternalServiceToken internalServiceToken) {
         this.restTemplate = new RestTemplate();
+        this.restTemplate.getInterceptors().add(
+            new InternalServiceTokenInterceptor(internalServiceToken));
     }
 
     @Override

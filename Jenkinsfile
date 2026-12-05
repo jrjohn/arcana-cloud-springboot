@@ -98,6 +98,7 @@ pipeline {
             steps {
                 sh '''
                     export CI_JWT_SECRET="$(openssl rand -hex 32)"
+                    export INTERNAL_SERVICE_TOKEN="$(openssl rand -hex 32)"
                     docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true
                     docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true
                     docker rm -f arcana-ci-mysql-http arcana-ci-redis-http arcana-ci-service-http arcana-ci-controller-http arcana-ci-mysql-grpc arcana-ci-redis-grpc arcana-ci-repository-grpc arcana-ci-service-grpc arcana-ci-controller-grpc 2>/dev/null || true
@@ -128,7 +129,7 @@ pipeline {
             post {
                 always {
                     dir('deployment/layered') {
-                        sh 'CI_JWT_SECRET=unused docker compose -p arcana-ci-http -f docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true'
+                        sh 'CI_JWT_SECRET=unused INTERNAL_SERVICE_TOKEN=unused docker compose -p arcana-ci-http -f docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true'
                     }
                 }
             }
@@ -141,6 +142,7 @@ pipeline {
             steps {
                 sh '''
                     export CI_JWT_SECRET="$(openssl rand -hex 32)"
+                    export INTERNAL_SERVICE_TOKEN="$(openssl rand -hex 32)"
                     docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true
                     docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true
                     docker rm -f arcana-ci-mysql-http arcana-ci-redis-http arcana-ci-service-http arcana-ci-controller-http arcana-ci-mysql-grpc arcana-ci-redis-grpc arcana-ci-repository-grpc arcana-ci-service-grpc arcana-ci-controller-grpc 2>/dev/null || true
@@ -155,7 +157,7 @@ pipeline {
             post {
                 always {
                     dir('deployment/layered') {
-                        sh 'CI_JWT_SECRET=unused docker compose -p arcana-ci-grpc -f docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true'
+                        sh 'CI_JWT_SECRET=unused INTERNAL_SERVICE_TOKEN=unused docker compose -p arcana-ci-grpc -f docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true'
                     }
                 }
             }

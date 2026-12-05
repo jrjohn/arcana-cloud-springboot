@@ -63,6 +63,11 @@ spec:
             secretKeyRef:
               name: arcana-secrets
               key: jwt.secret
+        - name: INTERNAL_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: arcana-secrets
+              key: internal.service.token
         resources:
           requests:
             memory: "256Mi"
