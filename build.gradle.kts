@@ -98,7 +98,7 @@ dependencies {
 
     // guava arrives transitively (grpc); 33.4.8 carries CVE-2026-102554 (HIGH), fixed in 33.7.2
     constraints {
-        implementation("com.google.guava:guava:33.7.2-jre") { because("CVE-2026-102554") }
+        implementation("com.google.guava:guava:33.8.0-jre") { because("CVE-2026-102554") }
     }
 
     // Metrics
