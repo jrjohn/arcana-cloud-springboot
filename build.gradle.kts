@@ -96,6 +96,11 @@ dependencies {
     annotationProcessor(libs.mapstruct.processor)
     annotationProcessor(libs.lombok.mapstruct.binding)
 
+    // guava arrives transitively (grpc); 33.4.8 carries CVE-2026-102554 (HIGH), fixed in 33.7.2
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-jre") { because("CVE-2026-102554") }
+    }
+
     // Metrics
     implementation(libs.micrometer.registry.prometheus)
 
