@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.20](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.19...v1.4.20) (2026-12-06)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @tanstack/react-query to v5.108.6 ([#520](https://github.com/jrjohn/arcana-cloud-springboot/issues/520)) ([1dc4882](https://github.com/jrjohn/arcana-cloud-springboot/commit/1dc4882d6df004dc22528f468536ce567b385988))
+* **deps:** update dependency com.google.guava:guava to v33.8.0 ([#521](https://github.com/jrjohn/arcana-cloud-springboot/issues/521)) ([5cfcb02](https://github.com/jrjohn/arcana-cloud-springboot/commit/5cfcb0295ef01ea144a3bcf08cd9981df0443087))
+* **image:** 0/3 → 0/0 critical/high ([#518](https://github.com/jrjohn/arcana-cloud-springboot/issues/518)) ([49c8d4b](https://github.com/jrjohn/arcana-cloud-springboot/commit/49c8d4b06a2e9aa587a2d7e32dbd266179eef1da))
+* **image:** runtime apt upgrade + guava 33.7.2,high 3 → 0 ([49c8d4b](https://github.com/jrjohn/arcana-cloud-springboot/commit/49c8d4b06a2e9aa587a2d7e32dbd266179eef1da))
+
 ## [1.4.19](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.18...v1.4.19) (2026-12-06)
 
 
