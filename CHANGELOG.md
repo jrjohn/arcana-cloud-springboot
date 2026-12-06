@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.19](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.18...v1.4.19) (2026-12-06)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @tanstack/react-query to v5.108.5 ([#516](https://github.com/jrjohn/arcana-cloud-springboot/issues/516)) ([f4edb37](https://github.com/jrjohn/arcana-cloud-springboot/commit/f4edb37d027e7d8dce79cb4544c4a2abc9592bd0))
+
 ## [1.4.18](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.17...v1.4.18) (2026-12-05)
 
 
