@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.21](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.20...v1.4.21) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** update dependency react-hook-form to v7.93.0 ([#522](https://github.com/jrjohn/arcana-cloud-springboot/issues/522)) ([ac1476e](https://github.com/jrjohn/arcana-cloud-springboot/commit/ac1476e6e0c546e9d8d8e7e2d39cf02d43780304))
+
 ## [1.4.20](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.19...v1.4.20) (2026-12-06)
 
 
