@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.23](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.22...v1.4.23) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @tanstack/react-query to v5.108.7 ([#529](https://github.com/jrjohn/arcana-cloud-springboot/issues/529)) ([50fdcee](https://github.com/jrjohn/arcana-cloud-springboot/commit/50fdceed40d1429f34328de03f1c80c37126ba44))
+* **deps:** update dependency jakarta.xml.bind:jakarta.xml.bind-api to v4.0.6 ([#530](https://github.com/jrjohn/arcana-cloud-springboot/issues/530)) ([2266208](https://github.com/jrjohn/arcana-cloud-springboot/commit/2266208e20bb80796904ec9f0ae4a313caf26bfd))
+
 ## [1.4.22](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.21...v1.4.22) (2026-12-08)
 
 
