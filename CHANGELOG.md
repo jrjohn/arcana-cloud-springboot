@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.22](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.21...v1.4.22) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update dependency eslint-config-next to v16.5.1 ([#526](https://github.com/jrjohn/arcana-cloud-springboot/issues/526)) ([84f071c](https://github.com/jrjohn/arcana-cloud-springboot/commit/84f071c6cce05c74d5fd26a88ab49741cded7c8f))
+* **deps:** update dependency org.apache.felix:org.apache.felix.fileinstall to v3.7.6 ([#525](https://github.com/jrjohn/arcana-cloud-springboot/issues/525)) ([71c3978](https://github.com/jrjohn/arcana-cloud-springboot/commit/71c39785cad557b150b0024e19eb3c7c480fbe6c))
+
 ## [1.4.21](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.20...v1.4.21) (2026-12-07)
 
 
