@@ -77,8 +77,11 @@ public class CircuitBreakerConfig {
                 .minimumNumberOfCalls(minimumNumberOfCalls)
                 // Use count-based sliding window
                 .slidingWindowType(io.github.resilience4j.circuitbreaker.CircuitBreakerConfig.SlidingWindowType.COUNT_BASED)
-                // Record these exceptions as failures
+                // Record these exceptions as failures. The gRPC clients translate
+                // UNAVAILABLE / DEADLINE_EXCEEDED into ServiceUnavailableException inside the
+                // protected call, so that type must be recorded too, or the circuit never opens.
                 .recordExceptions(
+                    com.arcana.cloud.exception.ServiceUnavailableException.class,
                     io.grpc.StatusRuntimeException.class,
                     java.util.concurrent.TimeoutException.class,
                     java.io.IOException.class
