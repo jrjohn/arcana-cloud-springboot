@@ -20,7 +20,9 @@ pipeline {
         // ci-springboot-build lock is acquired) so lock-wait does NOT count
         // toward it; raised 90 -> 150min for slow contended runs (2026-07-02)
         buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '1'))
-        disableConcurrentBuilds()
+        // PR builds: a newer push aborts the older build (frees executors + locks; Renovate PRs stacked 5 builds 2026-12-09).
+        // main / release branches: abortPrevious=false -> queue, never cut a release/sign/push midway.
+        disableConcurrentBuilds(abortPrevious: env.CHANGE_ID != null)
         lock('ci-springboot-build')  // serialize whole pipeline across ALL branches: host RAM can't run concurrent springboot builds (testcontainers MySQL OOM -> exit124 rebuild loop, 2026-06-29)
         timestamps()
     }
