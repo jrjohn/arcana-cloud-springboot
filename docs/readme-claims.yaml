@@ -1,0 +1,103 @@
+# README claim -> wiring + tests ledger, checked by arch-qube rule `readme-claims` (#23).
+# Format: https://github.com/jrjohn/arcana-arch-qube/blob/main/docs/readme-claims.md
+# Re-verified against origin/main on 2026-12-10.
+version: 1
+# Spring wires beans by annotation, which arch-qube's text check cannot see, so `wired`
+# names symbols that non-test code references by name (bean qualifiers, injected fields).
+claims:
+  - id: five-layer
+    readme: "Five-Layer Clean Architecture"
+    wired:
+      - UserService
+      - UserRepository
+      - UserDao
+    tests:
+      - src/test/java/com/arcana/cloud/controller/UserControllerTest.java
+      - src/test/java/com/arcana/cloud/repository/UserRepositoryTest.java
+  - id: dual-protocol
+    readme: "Dual Protocol Support gRPC/REST"
+    wired:
+      - AuthGrpcService
+      - repositoryChannel
+      - restTemplate
+    tests:
+      - src/test/java/com/arcana/cloud/service/client/HttpAuthServiceClientTest.java
+      - src/test/java/com/arcana/cloud/service/client/GrpcAuthServiceClientCircuitBreakerTest.java
+      - src/test/java/com/arcana/cloud/config/GrpcConfigTargetTest.java
+  - id: deployment-modes
+    readme: "Five Deployment Modes"
+    wired:
+      - repositoryChannel
+      - restTemplate
+    tests:
+      - src/test/java/com/arcana/cloud/config/GrpcConfigLoadBalancingTest.java
+      - src/test/java/com/arcana/cloud/service/client/HttpUserServiceClientTest.java
+  - id: multi-orm
+    readme: "Multi-ORM Support: JPA Hibernate, MyBatis SQL Mapper, MongoDB Documents"
+    wired:
+      - UserDaoJpaImpl
+      - UserDaoMybatisImpl
+      - UserDaoMongodbImpl
+    tests:
+      - src/test/java/com/arcana/cloud/dao/impl/jpa/UserDaoJpaIntegrationTest.java
+      - src/test/java/com/arcana/cloud/dao/impl/mybatis/UserDaoMybatisIntegrationTest.java
+      - src/test/java/com/arcana/cloud/dao/impl/mongodb/UserDaoMongodbIntegrationTest.java
+  - id: orm-startup-selection
+    readme: "ORM selected at startup by configuration"
+    wired:
+      - UserDaoJpaImpl
+      - UserDaoMybatisImpl
+    tests:
+      - src/test/java/com/arcana/cloud/repository/impl
+  - id: oauth2-jwt
+    readme: "OAuth2 + JWT authentication"
+    wired:
+      - JwtTokenProvider
+      - JwtAuthenticationFilter
+    tests:
+      - src/test/java/com/arcana/cloud/controller/AuthControllerTest.java
+  - id: rbac
+    readme: "Role-Based Access with"
+    wired:
+      - UserUpdateAuthorizer
+    tests:
+      - src/test/java/com/arcana/cloud/controller/UserControllerExtendedTest.java
+  - id: token-refresh
+    readme: "Token Refresh"
+    wired:
+      - AuthService
+    tests:
+      - src/test/java/com/arcana/cloud/controller/AuthControllerExtendedTest.java
+  - id: grpc-tls
+    readme: "TLS/mTLS gRPC"
+    wired:
+      - repositoryChannel
+    tests:
+      - src/test/java/com/arcana/cloud/config/GrpcConfigTlsTest.java
+  - id: circuit-breaker
+    readme: "Resilience4j Circuit Breaker on the layered gRPC clients"
+    wired:
+      - authServiceCircuitBreaker
+      - userServiceCircuitBreaker
+    tests:
+      - src/test/java/com/arcana/cloud/service/client/GrpcAuthServiceClientCircuitBreakerTest.java
+      - unreachableServiceTierOpensCircuitThenFailsFast
+  - id: spring-cloud-config
+    readme: "Spring Cloud Config client (optional, disabled by default)"
+    status: experimental
+    tests: []
+  - id: osgi-plugins
+    readme: "OSGi Plugin System (Apache Felix"
+    status: experimental
+    tests: []
+  - id: ssr
+    readme: "SSR Engine (GraalJS"
+    status: experimental
+    tests: []
+  - id: plugin-api-versioning
+    readme: "Plugin API Versioning"
+    status: experimental
+    tests: []
+non_features:
+  - readme: "Status as of 2026-12-10"
+    reason: 說明段落,不是功能

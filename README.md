@@ -1,13 +1,9 @@
 # Arcana Cloud Spring Boot - Enterprise Java Microservices Platform
 
-[![Architecture Rating](.github/badges/architecture-rating-9-30-10-gold-svg-d7dc796f.svg)](#architecture-evaluation)
 [![Java](.github/badges/java-25-ed8b00-svg-478acb0f.svg)](https://openjdk.org/)
 [![Spring Boot](.github/badges/spring-boot-4-1-2-6db33f-66eb84c4.svg)](https://spring.io/projects/spring-boot)
 [![gRPC](.github/badges/grpc-1-77-1-00add8-06643c3a.svg)](https://grpc.io/)
-[![OSGi](.github/badges/osgi-apache-felix-8-0-0-ff6600-svg-a0306305.svg)](https://felix.apache.org/)
-[![Tests](.github/badges/tests-1250-1250-passing-brightgreen-svg-0e043334.svg)](docs/test-report/index.html)
-[![Coverage](.github/badges/coverage-83-7-brightgreen-svg-47a5a4c4.svg)](#testing)
-[![License](.github/badges/license-mit-blue-svg-cd905e0a.svg)](LICENSE)
+[![License](.github/badges/license-mit-blue-svg-cd905e0a.svg)](#license)
 
 <!-- agent-managed badges START -->
 <p align="center">
@@ -23,7 +19,9 @@
 </p>
 <!-- arch-rank END -->
 
-Enterprise-grade cloud platform with **dual-protocol architecture** (gRPC 2.5x faster / HTTP REST), **OSGi Plugin System** (Apache Felix) for hot-deployable extensions, **Server-Side Rendering** with GraalJS for React and Angular, supporting **five deployment modes** with full plugin synchronization across Kubernetes clusters. Includes **Spring Cloud Config** for centralized configuration and **Plugin API Versioning** for compatibility management.
+Enterprise-grade Spring Boot platform with a **five-layer clean architecture** (Controller → Service → Repository → DAO → DB), **dual protocol** between tiers (gRPC or HTTP REST), **three interchangeable ORMs** (JPA / MyBatis / MongoDB) and **five deployment modes** from a single JAR to Kubernetes. Layered gRPC clients are protected by **Resilience4j circuit breakers**.
+
+> **Experimental — not wired into the application yet:** the OSGi plugin runtime (`arcana-plugin-runtime`), the GraalJS SSR engine (`arcana-ssr-engine`) and plugin API version checks are separate modules with their own unit tests, but the Spring Boot app does not load them (the plugin runtime is a `testImplementation` dependency only). See [Plugin System](#plugin-system-osgi) and [SSR](#server-side-rendering-ssr).
 
 ## Start here
 
@@ -128,7 +126,7 @@ flowchart TB
 
 ## Data Access Layer (DAO Pattern)
 
-The platform implements a **multi-ORM DAO pattern** with runtime switching between JPA, MyBatis, and MongoDB:
+The platform implements a **multi-ORM DAO pattern** with startup-time selection (by configuration) between JPA, MyBatis, and MongoDB:
 
 ```mermaid
 flowchart TB
@@ -191,138 +189,37 @@ flowchart TB
 
 ### DAO Layer Benefits
 
-```mermaid
-mindmap
-  root((DAO Pattern))
-    Database Portability
-      Switch MySQL ↔ PostgreSQL
-      Switch SQL ↔ MongoDB
-      Zero code changes
-    ORM Flexibility
-      JPA for rapid dev
-      MyBatis for complex SQL
-      MongoDB for documents
-    Testing
-      Mock DAO interface
-      In-memory H2 for tests
-      Testcontainers support
-    Maintainability
-      Single interface contract
-      Implementation isolation
-      Easy to add new DBs
-```
+Status as of 2026-12-10. Every item below is checked by arch-qube rule `readme-claims` against [`docs/readme-claims.yaml`](docs/readme-claims.yaml).
 
-### Configuration Examples
+**Architecture**
+- Five-Layer Clean Architecture (Controller → Service → Repository → DAO → DB)
+- Dual Protocol Support gRPC/REST between tiers
+- Five Deployment Modes (monolithic, layered HTTP, layered gRPC, K8s HTTP, K8s gRPC)
 
-```properties
-# MySQL + MyBatis (Default - Best for complex queries)
-database.type=mysql
-database.orm=mybatis
+**DAO Layer**
+- Multi-ORM Support: JPA Hibernate, MyBatis SQL Mapper, MongoDB Documents
+- ORM selected at startup by configuration (`database.orm`), no code changes
 
-# MySQL + JPA (Best for rapid development)
-database.type=mysql
-database.orm=jpa
+**Security**
+- OAuth2 + JWT authentication
+- Role-Based Access with `@PreAuthorize`
+- Token Refresh
+- TLS/mTLS gRPC
 
-# PostgreSQL + JPA
-database.type=postgresql
-database.orm=jpa
+**Resilience**
+- Resilience4j Circuit Breaker on the layered gRPC clients, with configurable thresholds (`circuit-breaker.*`)
 
-# MongoDB (NoSQL)
-database.type=mongodb
-spring.data.mongodb.uri=mongodb://localhost:27017/arcana_cloud
-```
+**Configuration**
+- Spring Cloud Config client (optional, disabled by default) — Experimental: the client starter is on the classpath, but loading values from a config server is not tested, and runtime refresh (`@RefreshScope`) is not implemented.
 
-### DAO Interface Example
-
-```java
-public interface UserDao extends BaseDao<User, Long> {
-    Optional<User> findByUsername(String username);
-    Optional<User> findByEmail(String email);
-    boolean existsByUsername(String username);
-    boolean existsByEmail(String email);
-    Page<User> findAll(Pageable pageable);
-}
-```
-
-### Implementation Selection Flow
-
-```mermaid
-sequenceDiagram
-    participant App as Application
-    participant Spring as Spring Context
-    participant Cond as @ConditionalOnProperty
-    participant DAO as UserDao Bean
-
-    App->>Spring: Start Application
-    Spring->>Spring: Read application.properties
-    Spring->>Cond: Evaluate conditions
-
-    alt database.orm=jpa
-        Cond->>DAO: Register UserDaoJpaImpl
-    else database.orm=mybatis (default)
-        Cond->>DAO: Register UserDaoMybatisImpl
-    else database.type=mongodb
-        Cond->>DAO: Register UserDaoMongodbImpl
-    end
-
-    Spring->>App: Context Ready
-    Note over App,DAO: Only ONE DAO implementation active at runtime
-```
-
-## Key Features
-
-```mermaid
-mindmap
-  root((Arcana Cloud))
-    Architecture
-      Five-Layer Clean Architecture
-      Dual Protocol Support gRPC/REST
-      Five Deployment Modes
-      Circuit Breaker Pattern
-    DAO Layer
-      Multi-ORM Support
-      JPA Hibernate
-      MyBatis SQL Mapper
-      MongoDB Documents
-      Runtime Switching
-    Plugin System
-      OSGi Apache Felix
-      Hot Deployment
-      Extension Points
-      Spring-OSGi Bridge
-      Distributed Sync
-      Bean Whitelisting
-      JAR Signature Verification
-    SSR Engine
-      GraalJS Runtime
-      React Next.js Support
-      Angular Universal Support
-      Render Caching
-    Security
-      OAuth2 + JWT
-      Role-Based Access
-      Token Refresh
-      TLS/mTLS gRPC
-      Plugin Audit Logging
-    Resilience
-      Resilience4j Circuit Breaker
-      Cascading Failure Prevention
-      Configurable Thresholds
-    Configuration
-      Spring Cloud Config
-      Centralized Management
-      Environment Profiles
-      Runtime Refresh
-    API Versioning
-      Semantic Versioning
-      @Since Annotations
-      Compatibility Checks
-      Deprecation Policy
-```
+**Experimental (modules exist, not loaded by the app)**
+- OSGi Plugin System (Apache Felix, hot deployment, extension points, Spring-OSGi bridge, bean whitelisting, JAR signature verification, plugin audit logging) — Experimental, not wired into the host
+- SSR Engine (GraalJS, React / Angular renderers, render cache) — Experimental, no controller or dependency in the app
+- Plugin API Versioning (`@Since`, `@RequiresApiVersion`, deprecation) — Experimental, annotations only; the host does not check them
 
 ## Deployment Modes
 
-The platform supports five deployment configurations with full plugin support:
+The platform supports five deployment configurations (plugin sync in the K8s modes is Experimental, see [Plugin System](#plugin-system-osgi)):
 
 ```mermaid
 flowchart TB
@@ -371,7 +268,9 @@ flowchart TB
 
 ## Plugin System (OSGi)
 
-The platform features a JIRA-style plugin architecture using Apache Felix OSGi:
+> **Experimental.** This section describes the design of `arcana-plugin-runtime`. The module is unit-tested on its own, but the application does not start the Felix framework or call `PluginManager`; `PluginController` only stores and lists JAR files. The plugin sync columns in the deployment table above describe the same unwired design.
+
+The intended design is a JIRA-style plugin architecture using Apache Felix OSGi:
 
 ```mermaid
 flowchart LR
@@ -484,7 +383,9 @@ public class MyPluginController {
 
 ## Server-Side Rendering (SSR)
 
-The SSR Engine supports both React (Next.js) and Angular Universal:
+> **Experimental.** `arcana-ssr-engine` is a standalone module; the application has no dependency on it and no SSR endpoint. The diagram shows the intended design.
+
+The intended SSR flow for React (Next.js) and Angular Universal:
 
 ```mermaid
 sequenceDiagram
@@ -591,95 +492,29 @@ COMMUNICATION_PROTOCOL=grpc ./scripts/start-layered.sh
 | `POST` | `/api/v1/auth/refresh` | Refresh token |
 | `POST` | `/api/v1/auth/logout` | Logout |
 
-### Plugins
+### Plugins (Experimental)
+
+`PluginController` stores and lists uploaded JAR files; it does not load them into OSGi (see [Plugin System](#plugin-system-osgi)).
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/v1/plugins` | List all plugins |
-| `GET` | `/api/v1/plugins/{key}` | Get plugin details |
-| `POST` | `/api/v1/plugins/{key}/enable` | Enable plugin |
-| `POST` | `/api/v1/plugins/{key}/disable` | Disable plugin |
-| `POST` | `/api/v1/plugins/install` | Install plugin (multipart) |
-| `DELETE` | `/api/v1/plugins/{key}` | Uninstall plugin |
-| `GET` | `/api/v1/plugins/health` | Plugin system health |
-
-### SSR
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/v1/ssr/react/{component}` | Render React component |
-| `POST` | `/api/v1/ssr/angular/{component}` | Render Angular component |
-| `GET` | `/api/v1/ssr/status` | SSR engine status |
+| `GET` | `/api/v1/plugins` | List plugin records |
+| `GET` | `/api/v1/plugins/{key}` | Get plugin record |
+| `POST` | `/api/v1/plugins/{key}/enable` | Mark plugin enabled |
+| `POST` | `/api/v1/plugins/{key}/disable` | Mark plugin disabled |
+| `POST` | `/api/v1/plugins/install` | Upload plugin JAR (multipart) |
+| `DELETE` | `/api/v1/plugins/{key}` | Remove plugin record |
+| `GET` | `/api/v1/plugins/health` | Plugin endpoint health |
 
 ## Performance Benchmarks
 
-### Protocol Comparison (HTTP vs gRPC)
-
-| Operation | HTTP (ms) | gRPC (ms) | Speedup |
-|-----------|-----------|-----------|---------|
-| Get User | ~9.0 | ~1.5 | **6.0x** |
-| List Users | ~11.0 | ~9.0 | 1.2x |
-| Create User | ~16.0 | ~12.0 | 1.3x |
-| Update User | ~14.0 | ~10.0 | 1.4x |
-| Delete User | ~12.0 | ~8.0 | 1.5x |
-| **Average** | ~12.5 | ~7.5 | **2.5x** |
-
-### Deployment Mode Benchmarks
-
-Performance comparison across all four distributed deployment modes based on simulated benchmarks with 50 concurrent users and 1KB payloads:
-
-| Mode | Avg Latency | P95 Latency | P99 Latency | Throughput | Memory |
-|------|-------------|-------------|-------------|------------|--------|
-| **Layered+gRPC** | 0.60ms | 0.77ms | 0.84ms | 50,000 ops/s | 50.3 MB |
-| **K8s+gRPC** | 0.80ms | 1.05ms | 1.15ms | 40,000 ops/s | 50.4 MB |
-| **Layered+HTTP** | 1.30ms | 1.63ms | 1.77ms | 26,923 ops/s | 50.6 MB |
-| **K8s+HTTP** | 1.50ms | 1.88ms | 2.02ms | 23,333 ops/s | 50.8 MB |
-
-#### Key Findings
-
-```mermaid
-graph LR
-    subgraph Latency["Latency (Lower is Better)"]
-        L1[Layered+gRPC<br/>0.60ms] --> L2[K8s+gRPC<br/>0.80ms]
-        L2 --> L3[Layered+HTTP<br/>1.30ms]
-        L3 --> L4[K8s+HTTP<br/>1.50ms]
-    end
-
-    style L1 fill:#22c55e
-    style L2 fill:#84cc16
-    style L3 fill:#facc15
-    style L4 fill:#f97316
-```
-
-- **gRPC vs HTTP**: gRPC is **2.2x faster** in average latency and handles **1.7x more throughput**
-- **K8s vs Layered**: Layered deployment has **25% lower latency** (reduced network hops), K8s provides horizontal scalability
-- **Protocol Efficiency**: gRPC (Protobuf) payloads are **~35% smaller** than JSON
-- **HTTP/2 Multiplexing**: gRPC handles 50 concurrent requests on a **single connection**
-
-#### Plugin Operation Benchmarks
-
-| Operation | K8s+gRPC | K8s+HTTP | Layered+gRPC | Layered+HTTP |
-|-----------|----------|----------|--------------|--------------|
-| Plugin Registration | 1.60ms | 3.00ms | 1.20ms | 2.60ms |
-| State Sync (3 nodes) | 1.27ms | 2.38ms | 0.75ms | 1.62ms |
-| Lifecycle Ops/sec | 490 | 286 | 667 | 338 |
-
-#### Recommendations
-
-| Use Case | Recommended Mode | Reason |
-|----------|------------------|--------|
-| **Maximum Performance** | Layered+gRPC | Lowest latency (0.60ms), highest throughput |
-| **Production Cloud** | K8s+gRPC | Auto-scaling, load balancing, fault tolerance |
-| **REST API Required** | K8s+HTTP | Best HTTP option with orchestration benefits |
-| **Simple Deployment** | Layered+HTTP | Easy setup, no gRPC infrastructure needed |
-
-> **Note**: These benchmarks are simulated based on protocol characteristics. Production results may vary based on network conditions, hardware, and workload patterns. Run actual benchmarks with your specific use case for accurate measurements.
+No measured benchmark results are published. Earlier versions of this README listed latency/throughput tables that came from a simulation (`DeploymentModeBenchmarkTest` computes numbers from protocol assumptions, it does not send requests), so they were removed on 2026-12-10. To measure your own setup, build `Dockerfile.benchmark` and run it against the deployment mode you use.
 
 ## Configuration
 
 ### Spring Cloud Config (Optional)
 
-For centralized configuration management, enable Spring Cloud Config:
+For centralized configuration management, enable Spring Cloud Config (values are loaded at startup; there is no runtime refresh):
 
 ```properties
 # Enable config server
@@ -733,9 +568,9 @@ arcana-cloud-springboot/
 │       ├── config/                  # Configuration classes
 │       └── security/                # Security components
 │
-├── arcana-plugin-api/               # Plugin SDK
-├── arcana-plugin-runtime/           # OSGi Runtime
-├── arcana-ssr-engine/               # SSR Engine
+├── arcana-plugin-api/               # Plugin SDK (Experimental)
+├── arcana-plugin-runtime/           # OSGi Runtime (Experimental, not loaded by the app)
+├── arcana-ssr-engine/               # SSR Engine (Experimental, not loaded by the app)
 ├── plugins/                         # Plugin bundles
 │   └── arcana-audit-plugin/         # Sample plugin
 ├── arcana-web/                      # Web applications
@@ -747,24 +582,7 @@ arcana-cloud-springboot/
 
 ## Testing
 
-The project includes **376 comprehensive tests** covering unit tests, integration tests across all 5 deployment modes, plus authentication and user management workflows, Spring Cloud Config integration, Plugin API versioning, and deployment mode performance benchmarks.
-
-### Test Summary
-
-| Category | Tests | Status |
-|----------|-------|--------|
-| **Unit Tests** | 193 | Passing |
-| **Integration Tests** | 160 | Passing |
-| **Benchmark Tests** | 23 | Passing |
-| **Total** | **376** | **100% Passing** |
-
-### Test Coverage by Feature
-
-| Test Suite | Tests | Description |
-|------------|-------|-------------|
-| **Plugin API Versioning** | 33 | Version parsing, comparison, compatibility checks, annotations |
-| **Spring Cloud Config** | 23 | Config client, refresh scope, discovery, auto-configuration |
-| **Deployment Mode Benchmarks** | 23 | K8s+gRPC, K8s+HTTP, Layered+gRPC, Layered+HTTP performance |
+The main module has 1,285 `@Test` methods in `src/test` (counted 2026-12-10). Pass/fail and coverage for the current `main` are published by CI (see the Build and Quality Gate badges above) rather than copied here, because hand-written numbers go stale.
 
 ### Running Tests
 
@@ -796,86 +614,13 @@ open build/reports/jacoco/test/html/index.html
 - [Plugin Versioning Guide](docs/plugin-versioning-guide.md) - API versioning and compatibility
 - [Testing Guide](docs/TESTING.md) - Detailed testing documentation
 
-### Reports
+## Architecture Quality
 
-- [Test Report](docs/test-report/index.html) - Interactive HTML report
-- [JaCoCo Coverage Report](docs/jacoco-report/index.html) - Code coverage
-
-## Architecture Evaluation
-
-### Overall Rating: ⭐⭐⭐⭐⭐ 9.30/10
-
-| Category | Score | Details |
-|----------|-------|---------|
-| **DAO/Repository Pattern** | 9.5/10 | 3 ORM implementations (JPA/MyBatis/MongoDB) with interface abstraction, runtime switching |
-| **Clean Architecture** | 9.0/10 | 5-layer separation (Controller→Service→Repository→DAO→DB) with clear boundaries |
-| **Database Portability** | 9.5/10 | MySQL/PostgreSQL/MongoDB from single codebase with zero code changes |
-| **Scalability** | 9.0/10 | 5 deployment modes from monolithic to K8s with horizontal scaling |
-| **Extensibility** | 9.5/10 | OSGi plugin system with hot-deployment, Spring integration, and API versioning |
-| **Protocol Support** | 9.0/10 | Dual-protocol (gRPC + REST) with 2.5x performance gain |
-| **Security** | 9.5/10 | JWT + OAuth2, TLS/mTLS, plugin bean whitelisting, JAR signature verification, audit logging |
-| **Resilience** | 9.5/10 | Resilience4j circuit breakers with configurable thresholds, fallback handling |
-| **Testing** | 9.0/10 | 376 tests with 100% pass rate across all deployment modes |
-| **Modern Stack** | 9.5/10 | Java 25, Spring Boot 4.1, Spring Cloud 2025.1, Gradle 9.9.3, GraalJS |
-
-### Strengths
-
-- **Multi-ORM DAO Layer**: Switch between JPA, MyBatis, MongoDB via configuration - no code changes
-- **Database Portability**: MySQL ↔ PostgreSQL ↔ MongoDB with single codebase
-- **Flexible Deployment**: Single codebase supports 5 deployment configurations
-- **Plugin Architecture**: JIRA-style OSGi plugins with Spring-OSGi bridge and semantic versioning
-- **Performance**: gRPC provides 2.5x average speedup over REST
-- **Cloud-Native**: K8s-ready with distributed plugin sync via Redis
-- **SSR Support**: React and Angular rendering with GraalJS
-- **Fault Tolerance**: Circuit breakers prevent cascading failures in distributed deployments
-
-### Considerations
-
-| Aspect | Trade-off | Mitigation |
-|--------|-----------|------------|
-| **Complexity** | Multiple abstraction layers add cognitive overhead | Comprehensive documentation, clear naming |
-| **DAO Duplication** | 3 implementations per entity | Only implement needed DAOs per project |
-| **Learning Curve** | OSGi + gRPC + multi-layer requires expertise | Deployment guides, code examples |
-| **Memory Overhead** | Multiple protocols increase footprint | Disable unused features in production |
-
-### Architecture Patterns
-
-```mermaid
-graph LR
-    subgraph Patterns["Architecture Patterns Used"]
-        CA[Clean Architecture]
-        DAO[DAO Pattern]
-        REP[Repository Pattern]
-        SL[Service Layer]
-        DI[Dependency Injection]
-        PL[Plugin Architecture]
-        CB[Circuit Breaker]
-        GW[API Gateway]
-    end
-
-    CA --> DAO
-    DAO --> REP
-    REP --> SL
-    SL --> DI
-    DI --> PL
-    PL --> CB
-    CB --> GW
-
-    style Patterns fill:#e0f2fe
-```
-
-- **Clean Architecture / Hexagonal Architecture** - Layer isolation with dependency inversion
-- **DAO Pattern** - Database abstraction with multiple ORM support
-- **Repository Pattern** - Collection-like interface for data access
-- **Service Layer Pattern** - Business logic encapsulation
-- **Dependency Injection** - Spring IoC container
-- **Plugin Architecture** - OSGi hot-deployment
-- **Circuit Breaker Pattern** - Resilience4j fault tolerance
-- **API Gateway Pattern** - Unified entry point
+Architecture is checked on every CI build by [arch-qube](https://github.com/jrjohn/arcana-arch-qube) (`tools/arch-check.sh`), including rule `readme-claims`, which verifies that each feature listed in this README is wired and tested. The previous hand-written 9.30/10 self-rating was removed on 2026-12-10: several of its points (plugin hot-deployment, SSR, JAR signature verification, 2.5x gRPC speedup) were not true of the running application.
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) file for details.
+MIT License.
 
 ---
 
