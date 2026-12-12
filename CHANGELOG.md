@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.26](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.25...v1.4.26) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update angular monorepo ([#543](https://github.com/jrjohn/arcana-cloud-springboot/issues/543)) ([7d09a88](https://github.com/jrjohn/arcana-cloud-springboot/commit/7d09a88d0bc2be5dd197d4b9cef06310b23a4c85))
+* **deps:** update angular-cli monorepo to v22.3.1 ([#538](https://github.com/jrjohn/arcana-cloud-springboot/issues/538)) ([9247570](https://github.com/jrjohn/arcana-cloud-springboot/commit/9247570587f37c11b1646480164a63882796bcd1))
+
 ## [1.4.25](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.24...v1.4.25) (2026-12-10)
 
 
