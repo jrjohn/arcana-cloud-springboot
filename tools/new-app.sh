@@ -49,7 +49,7 @@ cd "$DEST"
 # arcana-ssr-engine / arcana-web / plugins/arcana-audit-plugin and their packages com.arcana.cloud.plugin / .ssr /
 # com.arcana.plugin (a library contract, like any dependency), the gRPC proto package
 # arcana.cloud (wire contract), database names/credentials (per-environment config), the
-# Jenkins lock names ci-springboot-build / ci-kind-global (they protect the shared host's RAM,
+# Jenkins lock names ci-heavy-build / ci-kind-global (they protect the shared host's RAM,
 # so products MUST share them), and arcana.boo (the registry / arch-qube image host).
 # Skipped files: tools/ and the agent docs (they describe the template and must keep working),
 # docs/ (generated reports and history), CHANGELOG.md (reset below).

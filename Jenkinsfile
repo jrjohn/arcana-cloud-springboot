@@ -10,20 +10,20 @@
 
 pipeline {
     // agent none at the top on purpose: the executor is taken by the "Pipeline" wrapper
-    // stage below, i.e. only AFTER lock('ci-springboot-build') is acquired. With `agent any`
+    // stage below, i.e. only AFTER lock('ci-heavy-build') is acquired. With `agent any`
     // here, a build waiting for the lock sat on one of the two Built-In executors doing
     // nothing and starved every other repo's queue (same bug found on android 2026-09-15).
     agent none
 
     options {
         // timeout moved into the "Pipeline" wrapper stage below (after the
-        // ci-springboot-build lock is acquired) so lock-wait does NOT count
+        // ci-heavy-build lock is acquired) so lock-wait does NOT count
         // toward it; raised 90 -> 150min for slow contended runs (2026-07-02)
         buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '1'))
         // PR builds: a newer push aborts the older build (frees executors + locks; Renovate PRs stacked 5 builds 2026-12-09).
         // main / release branches: abortPrevious=false -> queue, never cut a release/sign/push midway.
         disableConcurrentBuilds(abortPrevious: env.CHANGE_ID != null)
-        lock('ci-springboot-build')  // serialize whole pipeline across ALL branches: host RAM can't run concurrent springboot builds (testcontainers MySQL OOM -> exit124 rebuild loop, 2026-06-29)
+        lock('ci-heavy-build')  // serialize whole pipeline across ALL branches: host RAM can't run concurrent springboot builds (testcontainers MySQL OOM -> exit124 rebuild loop, 2026-06-29)
         timestamps()
     }
 
@@ -36,7 +36,7 @@ pipeline {
 
     stages {
       stage("Pipeline") {
-        // timeout wraps only execution; the pipeline-level lock('ci-springboot-build')
+        // timeout wraps only execution; the pipeline-level lock('ci-heavy-build')
         // is acquired before this stage, so time spent waiting for the lock is excluded.
         options { timeout(time: 150, unit: 'MINUTES') }
         agent any
