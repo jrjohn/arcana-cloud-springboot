@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.29](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.28...v1.4.29) (2026-12-13)
+
+
+### Bug Fixes
+
+* **deps:** update dependency org.glassfish.jaxb:jaxb-runtime to v4.0.10 ([#552](https://github.com/jrjohn/arcana-cloud-springboot/issues/552)) ([60616d6](https://github.com/jrjohn/arcana-cloud-springboot/commit/60616d63f7b5836c359fa95edf9414276bba2aaf))
+* **deps:** update dependency postcss to v8.5.35 ([#553](https://github.com/jrjohn/arcana-cloud-springboot/issues/553)) ([db660c6](https://github.com/jrjohn/arcana-cloud-springboot/commit/db660c65d7309964284101202f791ba593d009a8))
+
 ## [1.4.28](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.27...v1.4.28) (2026-12-13)
 
 
