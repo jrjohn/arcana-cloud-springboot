@@ -50,7 +50,7 @@ dependencies {
 
     // XML parsing for arcana-plugin.xml
     implementation("jakarta.xml.bind:jakarta.xml.bind-api:4.0.6")
-    runtimeOnly("org.glassfish.jaxb:jaxb-runtime:4.0.9")
+    runtimeOnly("org.glassfish.jaxb:jaxb-runtime:4.0.10")
 
     // Flyway for plugin migrations
     implementation("org.flywaydb:flyway-core")
