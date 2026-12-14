@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.31](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.30...v1.4.31) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** update dependency com.google.protobuf:protobuf-java to v4.37.0 ([#558](https://github.com/jrjohn/arcana-cloud-springboot/issues/558)) ([213a98c](https://github.com/jrjohn/arcana-cloud-springboot/commit/213a98c1459423c1975cc441a8eeaea89ff98e45))
+* **deps:** update dependency eslint to v10.17.0 ([#559](https://github.com/jrjohn/arcana-cloud-springboot/issues/559)) ([eaf1ad8](https://github.com/jrjohn/arcana-cloud-springboot/commit/eaf1ad80b59932df66f8e44d951dace671072916))
+
 ## [1.4.30](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.29...v1.4.30) (2026-12-14)
 
 
