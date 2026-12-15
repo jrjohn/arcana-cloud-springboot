@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.33](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.32...v1.4.33) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @hookform/resolvers to v7.0.20 ([#564](https://github.com/jrjohn/arcana-cloud-springboot/issues/564)) ([992e1b5](https://github.com/jrjohn/arcana-cloud-springboot/commit/992e1b573f257d3defde8ef0e5e490796753828b))
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.7.3 ([#565](https://github.com/jrjohn/arcana-cloud-springboot/issues/565)) ([d5a6108](https://github.com/jrjohn/arcana-cloud-springboot/commit/d5a61080e7759cf2ea6704a101e85b88b690fc73))
+
 ## [1.4.32](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.31...v1.4.32) (2026-12-15)
 
 
