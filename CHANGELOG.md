@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.35](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.34...v1.4.35) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @hookform/resolvers to v7.0.21 ([#570](https://github.com/jrjohn/arcana-cloud-springboot/issues/570)) ([bbf53f9](https://github.com/jrjohn/arcana-cloud-springboot/commit/bbf53f9c8128a20078e76f83840f5379fcd45fa3))
+* **deps:** update dependency jasmine-core to v7.1.0 ([#571](https://github.com/jrjohn/arcana-cloud-springboot/issues/571)) ([57c8d6e](https://github.com/jrjohn/arcana-cloud-springboot/commit/57c8d6e855eb7850b02beabf797257e16328e7c0))
+
 ## [1.4.34](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.33...v1.4.34) (2026-12-16)
 
 
