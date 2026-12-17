@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.37](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.36...v1.4.37) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @hookform/resolvers to v7.0.22 ([#576](https://github.com/jrjohn/arcana-cloud-springboot/issues/576)) ([455e135](https://github.com/jrjohn/arcana-cloud-springboot/commit/455e135cb73daeef63e9f0c746f6ef72fc4a4fd4))
+* **deps:** update dependency eslint-config-next to v16.5.3 ([#577](https://github.com/jrjohn/arcana-cloud-springboot/issues/577)) ([1076b26](https://github.com/jrjohn/arcana-cloud-springboot/commit/1076b265d7fc37152aeb1b7a68f45e6bd35b1e0e))
+
 ## [1.4.36](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.35...v1.4.36) (2026-12-17)
 
 
