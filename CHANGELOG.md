@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.36](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.35...v1.4.36) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** update angular-cli monorepo to v22.3.2 ([#573](https://github.com/jrjohn/arcana-cloud-springboot/issues/573)) ([e30ff23](https://github.com/jrjohn/arcana-cloud-springboot/commit/e30ff23aae24b823f583170ac20de96dec59e320))
+* **deps:** update dependency lucide-react to v1.93.0 ([#574](https://github.com/jrjohn/arcana-cloud-springboot/issues/574)) ([75eee1f](https://github.com/jrjohn/arcana-cloud-springboot/commit/75eee1f16c020c089172b76ccabaf314ad88b647))
+
 ## [1.4.35](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.34...v1.4.35) (2026-12-16)
 
 
