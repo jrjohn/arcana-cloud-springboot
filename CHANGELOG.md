@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.4.38](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.37...v1.4.38) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update angular monorepo to v22.3.4 ([#579](https://github.com/jrjohn/arcana-cloud-springboot/issues/579)) ([513dfff](https://github.com/jrjohn/arcana-cloud-springboot/commit/513dfff4041a99b6b07b6fd45681b570674ae64c))
+* **deps:** update dependency @tanstack/react-query to v5.108.8 ([#580](https://github.com/jrjohn/arcana-cloud-springboot/issues/580)) ([79b4720](https://github.com/jrjohn/arcana-cloud-springboot/commit/79b4720e635c1c030f1ed8d255f918a594eee1da))
+* **deps:** update dependency next to v16.5.3 ([#582](https://github.com/jrjohn/arcana-cloud-springboot/issues/582)) ([3672f8c](https://github.com/jrjohn/arcana-cloud-springboot/commit/3672f8c861776120dc8b2a7e9324ea82b5d117f5))
+
 ## [1.4.37](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.36...v1.4.37) (2026-12-17)
 
 
