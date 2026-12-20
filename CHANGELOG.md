@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.40](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.39...v1.4.40) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @hookform/resolvers to v7.0.23 ([#586](https://github.com/jrjohn/arcana-cloud-springboot/issues/586)) ([6d3136d](https://github.com/jrjohn/arcana-cloud-springboot/commit/6d3136d12f88414652c60fbe4a5e4b507e55868d))
+* **deps:** update dependency com.google.protobuf:protobuf-java to v4.37.1 ([#587](https://github.com/jrjohn/arcana-cloud-springboot/issues/587)) ([fc98b29](https://github.com/jrjohn/arcana-cloud-springboot/commit/fc98b29c5f284222a6272f8365193fd0e4348de3))
+
 ## [1.4.39](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.38...v1.4.39) (2026-12-19)
 
 
