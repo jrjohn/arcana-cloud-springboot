@@ -90,10 +90,6 @@ claims:
     readme: "OSGi Plugin System (Apache Felix"
     status: experimental
     tests: []
-  - id: ssr
-    readme: "SSR Engine (GraalJS"
-    status: experimental
-    tests: []
   - id: plugin-api-versioning
     readme: "Plugin API Versioning"
     status: experimental

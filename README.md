@@ -21,7 +21,7 @@
 
 Enterprise-grade Spring Boot platform with a **five-layer clean architecture** (Controller → Service → Repository → DAO → DB), **dual protocol** between tiers (gRPC or HTTP REST), **three interchangeable ORMs** (JPA / MyBatis / MongoDB) and **five deployment modes** from a single JAR to Kubernetes. Layered gRPC clients are protected by **Resilience4j circuit breakers**.
 
-> **Experimental — not wired into the application yet:** the OSGi plugin runtime (`arcana-plugin-runtime`), the GraalJS SSR engine (`arcana-ssr-engine`) and plugin API version checks are separate modules with their own unit tests, but the Spring Boot app does not load them (the plugin runtime is a `testImplementation` dependency only). See [Plugin System](#plugin-system-osgi) and [SSR](#server-side-rendering-ssr).
+> **Experimental — not wired into the application yet:** the OSGi plugin runtime (`arcana-plugin-runtime`) and plugin API version checks are separate modules with their own unit tests, but the Spring Boot app does not load them (the plugin runtime is a `testImplementation` dependency only). See [Plugin System](#plugin-system-osgi).
 
 ## Start here
 
@@ -47,7 +47,6 @@ flowchart TB
     subgraph Gateway["API Gateway"]
         REST[REST API :8080]
         GRPC[gRPC Server :9090]
-        SSR[SSR Engine]
     end
 
     subgraph Plugins["Plugin System - OSGi"]
@@ -83,12 +82,10 @@ flowchart TB
         REDIS[(Redis 8.10)]
     end
 
-    WEB --> SSR
     WEB --> REST
     MOB --> REST
     API --> GRPC
 
-    SSR --> REST
     REST --> AUTH
     REST --> USER
     REST --> PLUG
@@ -214,7 +211,6 @@ Status as of 2026-12-10. Every item below is checked by arch-qube rule `readme-c
 
 **Experimental (modules exist, not loaded by the app)**
 - OSGi Plugin System (Apache Felix, hot deployment, extension points, Spring-OSGi bridge, bean whitelisting, JAR signature verification, plugin audit logging) — Experimental, not wired into the host
-- SSR Engine (GraalJS, React / Angular renderers, render cache) — Experimental, no controller or dependency in the app
 - Plugin API Versioning (`@Since`, `@RequiresApiVersion`, deprecation) — Experimental, annotations only; the host does not check them
 
 ## Deployment Modes
@@ -289,7 +285,6 @@ flowchart LR
     subgraph Plugins["Plugin Bundles"]
         P1[Audit Plugin]
         P2[Custom Plugin]
-        P3[SSR Views]
     end
 
     SM <--> BR
@@ -298,10 +293,8 @@ flowchart LR
     FW --> BL
     BL --> P1
     BL --> P2
-    BL --> P3
     P1 --> SR
     P2 --> SR
-    P3 --> SR
 
     style Host fill:#d1fae5
     style Felix fill:#fef3c7
@@ -344,7 +337,6 @@ sequenceDiagram
 | `@ServiceExtension` | Register services | `AuditService` |
 | `@EventListenerExtension` | Handle platform events | `UserEventListener` |
 | `@ScheduledJobExtension` | Scheduled tasks | `AuditCleanupJob` |
-| `@SSRViewExtension` | SSR-rendered views | Plugin dashboards |
 
 ### Creating a Plugin
 
@@ -379,36 +371,6 @@ public class MyPluginController {
         return "Hello from plugin!";
     }
 }
-```
-
-## Server-Side Rendering (SSR)
-
-> **Experimental.** `arcana-ssr-engine` is a standalone module; the application has no dependency on it and no SSR endpoint. The diagram shows the intended design.
-
-The intended SSR flow for React (Next.js) and Angular Universal:
-
-```mermaid
-sequenceDiagram
-    participant C as Browser
-    participant S as Spring Boot
-    participant E as SSR Engine
-    participant G as GraalJS
-    participant R as React/Angular
-
-    C->>S: GET /dashboard
-    S->>E: render(path, props)
-    E->>E: Check Cache
-    alt Cache Hit
-        E-->>S: Cached HTML
-    else Cache Miss
-        E->>G: Execute JS
-        G->>R: renderToString()
-        R-->>G: HTML
-        G-->>E: HTML
-        E->>E: Cache Result
-        E-->>S: Fresh HTML
-    end
-    S-->>C: HTML + Hydration Script
 ```
 
 ## Quick Start
@@ -570,7 +532,6 @@ arcana-cloud-springboot/
 │
 ├── arcana-plugin-api/               # Plugin SDK (Experimental)
 ├── arcana-plugin-runtime/           # OSGi Runtime (Experimental, not loaded by the app)
-├── arcana-ssr-engine/               # SSR Engine (Experimental, not loaded by the app)
 ├── plugins/                         # Plugin bundles
 │   └── arcana-audit-plugin/         # Sample plugin
 ├── arcana-web/                      # Web applications
@@ -626,7 +587,7 @@ MIT License.
 
 <div align="center">
 
-**Built with Spring Boot 4.1 | Java 25 | Spring Cloud 2025.1 | Gradle 9.9.3 | Apache Felix OSGi 8.0.0 | gRPC | GraalJS**
+**Built with Spring Boot 4.1 | Java 25 | Spring Cloud 2025.1 | Gradle 9.9.3 | Apache Felix OSGi 8.0.0 | gRPC**
 
 [View Test Report](docs/test-report/index.html)
 
