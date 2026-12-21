@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.4.43](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.42...v1.4.43) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.7.6 ([#598](https://github.com/jrjohn/arcana-cloud-springboot/issues/598)) ([9461e4a](https://github.com/jrjohn/arcana-cloud-springboot/commit/9461e4a22ed176782038cdbdfd6f7569dbab2b76))
+* **deps:** update dependency lucide-react to v1.94.0 ([#594](https://github.com/jrjohn/arcana-cloud-springboot/issues/594)) ([a67a215](https://github.com/jrjohn/arcana-cloud-springboot/commit/a67a215c39062f419fd7b38252e13f8bdef38d12))
+* **deps:** update dependency org.apache.felix:org.apache.felix.framework to v8.1.0 ([#599](https://github.com/jrjohn/arcana-cloud-springboot/issues/599)) ([49ad865](https://github.com/jrjohn/arcana-cloud-springboot/commit/49ad8658917b98275cfa7f94514ad1100e08d8d2))
+
 ## [1.4.42](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.41...v1.4.42) (2026-12-21)
 
 
