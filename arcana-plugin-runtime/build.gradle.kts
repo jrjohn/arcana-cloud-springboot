@@ -37,7 +37,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
 
     // Apache Felix OSGi Framework
-    implementation("org.apache.felix:org.apache.felix.framework:8.0.0")
+    implementation("org.apache.felix:org.apache.felix.framework:8.1.0")
     implementation("org.apache.felix:org.apache.felix.scr:2.3.0")
     implementation("org.apache.felix:org.apache.felix.fileinstall:3.7.6")
     implementation("org.apache.felix:org.apache.felix.configadmin:1.10.0")
