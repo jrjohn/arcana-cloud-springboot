@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.42](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.41...v1.4.42) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** update spring core to v7.1.1 ([#593](https://github.com/jrjohn/arcana-cloud-springboot/issues/593)) ([b4d6bb9](https://github.com/jrjohn/arcana-cloud-springboot/commit/b4d6bb96007d7faa99d843b9f447b84deed9a1c2))
+
 ## [1.4.41](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.40...v1.4.41) (2026-12-20)
 
 
