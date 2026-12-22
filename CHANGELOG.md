@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.44](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.43...v1.4.44) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @hookform/resolvers to v7.0.25 ([#603](https://github.com/jrjohn/arcana-cloud-springboot/issues/603)) ([43074ca](https://github.com/jrjohn/arcana-cloud-springboot/commit/43074ca84a8aecde8e3f57cef83eb48f7aab0e3d))
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.7.7 ([#600](https://github.com/jrjohn/arcana-cloud-springboot/issues/600)) ([cfdeef0](https://github.com/jrjohn/arcana-cloud-springboot/commit/cfdeef07fabe68cd36e9ce67e8460d0e80b2965d))
+* **deps:** update dependency org.springdoc:springdoc-openapi-starter-webmvc-ui to v3.3.0 ([#601](https://github.com/jrjohn/arcana-cloud-springboot/issues/601)) ([104f367](https://github.com/jrjohn/arcana-cloud-springboot/commit/104f367d0390588df97b515ce839f953fb2e29d9))
+* **deps:** update dependency zustand to v5.1.1 ([#604](https://github.com/jrjohn/arcana-cloud-springboot/issues/604)) ([73b9de3](https://github.com/jrjohn/arcana-cloud-springboot/commit/73b9de347c1327aab525173a10229d32b80f6c80))
+
 ## [1.4.43](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.42...v1.4.43) (2026-12-21)
 
 
