@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.4.45](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.44...v1.4.45) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @hookform/resolvers to v7.0.26 ([#605](https://github.com/jrjohn/arcana-cloud-springboot/issues/605)) ([a3c2bcf](https://github.com/jrjohn/arcana-cloud-springboot/commit/a3c2bcf7b684f290f6a333f09a5658bc9a810c43))
+* **deps:** update dependency axios to v1.23.0 ([#606](https://github.com/jrjohn/arcana-cloud-springboot/issues/606)) ([d3421f7](https://github.com/jrjohn/arcana-cloud-springboot/commit/d3421f714fd2a70e280500336c4b962af44f51e6))
+* **deps:** update dependency lucide-react to v1.96.0 ([#608](https://github.com/jrjohn/arcana-cloud-springboot/issues/608)) ([8e799a9](https://github.com/jrjohn/arcana-cloud-springboot/commit/8e799a9b450fb76b4daa799f1262d5675dfbbcf2))
+
 ## [1.4.44](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.43...v1.4.44) (2026-12-22)
 
 
