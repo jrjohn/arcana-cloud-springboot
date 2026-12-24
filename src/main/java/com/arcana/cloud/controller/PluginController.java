@@ -1,21 +1,22 @@
 package com.arcana.cloud.controller;
 
 import com.arcana.cloud.dto.response.ApiResponse;
+import com.arcana.cloud.service.PluginFileService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.io.InputStream;
 import java.time.Instant;
 import java.util.*;
 
@@ -33,6 +34,7 @@ import java.util.*;
 @RequestMapping("/api/v1/plugins")
 @Tag(name = "Plugins", description = "Plugin management APIs")
 @ConditionalOnExpression("'${deployment.layer:}' == '' or '${deployment.layer:}' == 'controller' or '${deployment.layer:}' == 'service'")
+@RequiredArgsConstructor
 public class PluginController {
 
     private static final String PLUGIN_NOT_FOUND_MSG = "Plugin not found: ";
@@ -42,8 +44,7 @@ public class PluginController {
     @Value("${arcana.plugin.enabled:true}")
     private boolean pluginSystemEnabled;
 
-    @Value("${arcana.plugin.plugins-directory:plugins}")
-    private String pluginsDirectory;
+    private final PluginFileService pluginFileService;
 
     // These would be injected from PluginManager in a real implementation
     // For now, we'll use a simple in-memory tracking
@@ -83,6 +84,7 @@ public class PluginController {
      * Installs a new plugin from uploaded JAR file.
      */
     @PostMapping("/install")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Install a plugin")
     public ResponseEntity<ApiResponse<PluginInfo>> installPlugin(
             @RequestParam("file") MultipartFile file) {
@@ -96,37 +98,21 @@ public class PluginController {
             return ResponseEntity.badRequest()
                 .body(ApiResponse.error("No file provided"));
         }
+        return storePlugin(file);
+    }
 
+    private ResponseEntity<ApiResponse<PluginInfo>> storePlugin(MultipartFile file) {
         String filename = file.getOriginalFilename();
-        if (filename == null || !filename.endsWith(".jar")) {
-            return ResponseEntity.badRequest()
-                .body(ApiResponse.error("File must be a JAR file"));
-        }
-
-        try {
-            // Save to plugins directory
-            Path pluginPath = Path.of(pluginsDirectory, filename);
-            Files.createDirectories(pluginPath.getParent());
-            Files.copy(file.getInputStream(), pluginPath, StandardCopyOption.REPLACE_EXISTING);
-
-            // Extract plugin key from filename (simplified)
-            String pluginKey = filename.replace(".jar", "").replaceAll("-\\d+\\.\\d+\\.\\d+.*", "");
-
-            PluginInfo pluginInfo = new PluginInfo(
-                pluginKey,
-                filename.replace(".jar", ""),
-                "1.0.0",
-                "INSTALLED",
-                Instant.now()
-            );
-            plugins.put(pluginKey, pluginInfo);
-
-            log.info("Plugin installed: {}", pluginKey);
+        try (InputStream content = file.getInputStream()) {
+            String key = pluginFileService.store(filename, content);
+            registerPlugin(key, filename.replace(".jar", ""), "1.0.0", "INSTALLED");
+            log.info("Plugin installed: {}", key);
             return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(pluginInfo, "Plugin installed successfully"));
-
+                .body(ApiResponse.success(plugins.get(key), "Plugin installed successfully"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         } catch (IOException e) {
-            log.error("Failed to install plugin: {}", filename, e);
+            log.error("Failed to install plugin", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.error("Failed to install plugin due to an internal error"));
         }
@@ -136,6 +122,7 @@ public class PluginController {
      * Enables a plugin.
      */
     @PostMapping("/{key}/enable")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Enable a plugin")
     public ResponseEntity<ApiResponse<PluginInfo>> enablePlugin(@PathVariable String key) {
         PluginInfo plugin = plugins.get(key);
@@ -153,6 +140,7 @@ public class PluginController {
      * Disables a plugin.
      */
     @PostMapping("/{key}/disable")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Disable a plugin")
     public ResponseEntity<ApiResponse<PluginInfo>> disablePlugin(@PathVariable String key) {
         PluginInfo plugin = plugins.get(key);
@@ -170,6 +158,7 @@ public class PluginController {
      * Uninstalls a plugin.
      */
     @DeleteMapping("/{key}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Uninstall a plugin")
     public ResponseEntity<ApiResponse<Void>> uninstallPlugin(@PathVariable String key) {
         PluginInfo plugin = plugins.remove(key);

@@ -462,10 +462,10 @@ COMMUNICATION_PROTOCOL=grpc ./scripts/start-layered.sh
 |--------|----------|-------------|
 | `GET` | `/api/v1/plugins` | List plugin records |
 | `GET` | `/api/v1/plugins/{key}` | Get plugin record |
-| `POST` | `/api/v1/plugins/{key}/enable` | Mark plugin enabled |
-| `POST` | `/api/v1/plugins/{key}/disable` | Mark plugin disabled |
-| `POST` | `/api/v1/plugins/install` | Upload plugin JAR (multipart) |
-| `DELETE` | `/api/v1/plugins/{key}` | Remove plugin record |
+| `POST` | `/api/v1/plugins/{key}/enable` | Mark plugin enabled (admin only) |
+| `POST` | `/api/v1/plugins/{key}/disable` | Mark plugin disabled (admin only) |
+| `POST` | `/api/v1/plugins/install` | Upload plugin JAR (multipart) (admin only) |
+| `DELETE` | `/api/v1/plugins/{key}` | Remove plugin record (admin only) |
 | `GET` | `/api/v1/plugins/health` | Plugin endpoint health |
 
 ## Performance Benchmarks

@@ -1,15 +1,15 @@
 package com.arcana.cloud.controller;
 
+import com.arcana.cloud.service.impl.PluginProxyServiceImpl;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.*;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
@@ -26,8 +26,16 @@ class PluginProxyControllerTest {
     @Mock
     private RestTemplate restTemplate;
 
-    @InjectMocks
     private PluginProxyController proxyController;
+
+    @BeforeEach
+    void setUp() {
+        proxyController = controllerFor("http://service:8081");
+    }
+
+    private PluginProxyController controllerFor(String serviceLayerUrl) {
+        return new PluginProxyController(new PluginProxyServiceImpl(restTemplate, serviceLayerUrl));
+    }
 
     @Nested
     @DisplayName("GET Proxy Tests")
@@ -37,7 +45,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should proxy GET request successfully")
         void shouldProxyGetRequestSuccessfully() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin/endpoint");
@@ -69,7 +76,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should proxy GET request with query string")
         void shouldProxyGetRequestWithQueryString() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin/search");
@@ -99,7 +105,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should return BAD_GATEWAY on failure")
         void shouldReturnBadGatewayOnFailure() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin/endpoint");
@@ -109,7 +114,7 @@ class PluginProxyControllerTest {
 
             when(restTemplate.exchange(
                 anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)
-            )).thenThrow(new RestClientException("Connection refused"));
+            )).thenThrow(new RestClientException("I/O error on GET http://service:8081"));
 
             // When
             ResponseEntity<String> result = proxyController.proxyGet("test.plugin", request);
@@ -118,6 +123,7 @@ class PluginProxyControllerTest {
             assertEquals(HttpStatus.BAD_GATEWAY, result.getStatusCode());
             assertTrue(result.getBody().contains("success"));
             assertTrue(result.getBody().contains("false"));
+            assertFalse(result.getBody().contains("service:8081"), "the internal address must stay in the log");
         }
     }
 
@@ -129,7 +135,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should proxy POST request with body")
         void shouldProxyPostRequestWithBody() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin/action");
@@ -161,7 +166,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should proxy POST request without body")
         void shouldProxyPostRequestWithoutBody() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin/trigger");
@@ -190,7 +194,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should proxy PUT request with body")
         void shouldProxyPutRequestWithBody() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin/resource/123");
@@ -227,7 +230,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should proxy PATCH request with body")
         void shouldProxyPatchRequestWithBody() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin/resource/123");
@@ -258,7 +260,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should proxy DELETE request")
         void shouldProxyDeleteRequest() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin/resource/123");
@@ -293,7 +294,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should copy headers except hop-by-hop")
         void shouldCopyHeadersExceptHopByHop() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin/endpoint");
@@ -340,7 +340,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should extract empty path for plugin root")
         void shouldExtractEmptyPathForPluginRoot() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin");
@@ -369,7 +368,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should handle nested paths")
         void shouldHandleNestedPaths() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin/api/v1/nested/path");
@@ -403,7 +401,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should preserve response status code")
         void shouldPreserveResponseStatusCode() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin/resource");
@@ -427,7 +424,6 @@ class PluginProxyControllerTest {
         @DisplayName("Should filter hop-by-hop response headers")
         void shouldFilterHopByHopResponseHeaders() {
             // Given
-            ReflectionTestUtils.setField(proxyController, "serviceLayerUrl", "http://service:8081");
 
             MockHttpServletRequest request = new MockHttpServletRequest();
             request.setRequestURI("/api/v1/proxy/plugins/test.plugin/endpoint");

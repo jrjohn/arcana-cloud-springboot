@@ -1,19 +1,19 @@
 package com.arcana.cloud.controller;
 
+import com.arcana.cloud.service.PluginProxyService;
+import com.arcana.cloud.service.PluginProxyService.PluginRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.http.*;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
-import java.util.Enumeration;
+import java.util.Collections;
 
 /**
  * Proxy controller for plugin REST endpoints in layered/K8s HTTP mode.
@@ -25,22 +25,16 @@ import java.util.Enumeration;
  * <p>URL pattern: /api/v1/plugins/{pluginKey}/** → Service Layer</p>
  */
 @RestController
-@RequestMapping("/api/v1/proxy/plugins")
+@RequestMapping(PluginProxyController.BASE_PATH)
+@RequiredArgsConstructor
 @Tag(name = "Plugin Proxy", description = "Proxy for plugin endpoints in layered mode")
 @ConditionalOnProperty(name = "communication.protocol", havingValue = "http")
 @ConditionalOnExpression("'${deployment.layer:}' == 'controller'")
 public class PluginProxyController {
 
-    private static final Logger log = LoggerFactory.getLogger(PluginProxyController.class);
+    static final String BASE_PATH = "/api/v1/proxy/plugins";
 
-    private final RestTemplate restTemplate;
-
-    @Value("${service.http.url:http://localhost:8081}")
-    private String serviceLayerUrl;
-
-    public PluginProxyController(RestTemplate restTemplate) {
-        this.restTemplate = restTemplate;
-    }
+    private final PluginProxyService pluginProxyService;
 
     /**
      * Proxies GET requests to plugin endpoints.
@@ -100,153 +94,38 @@ public class PluginProxyController {
         return proxyRequest(pluginKey, request, HttpMethod.DELETE, null);
     }
 
-    /**
-     * Proxies the request to the service layer.
-     */
     private ResponseEntity<String> proxyRequest(
             String pluginKey,
             HttpServletRequest request,
             HttpMethod method,
             String body) {
-
-        // Build the target URL
-        String requestUri = request.getRequestURI();
-        String pluginPath = extractPluginPath(requestUri, pluginKey);
-        String queryString = request.getQueryString();
-
-        String targetUrl = buildTargetUrl(pluginKey, pluginPath, queryString);
-
-        log.debug("Proxying {} {} to {}", method, requestUri, targetUrl);
-
-        try {
-            // Copy headers
-            HttpHeaders headers = copyHeaders(request);
-
-            // Create request entity
-            HttpEntity<String> requestEntity = new HttpEntity<>(body, headers);
-
-            // Execute request
-            ResponseEntity<String> response = restTemplate.exchange(
-                targetUrl,
-                method,
-                requestEntity,
-                String.class
-            );
-
-            // Return response with original status and headers
-            return ResponseEntity
-                .status(response.getStatusCode())
-                .headers(filterResponseHeaders(response.getHeaders()))
-                .body(response.getBody());
-
-        } catch (RestClientException e) {
-            log.error("Failed to proxy request to plugin {}: {}", pluginKey, e.getMessage());
-            return ResponseEntity
-                .status(HttpStatus.BAD_GATEWAY)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"success\":false,\"error\":\"Failed to reach plugin service: " +
-                      e.getMessage().replace("\"", "'") + "\"}");
-        }
+        return pluginProxyService.forward(new PluginRequest(
+            pluginKey,
+            pluginPath(request.getRequestURI(), pluginKey),
+            request.getQueryString(),
+            method,
+            forwardedHeaders(request),
+            body));
     }
 
     /**
-     * Extracts the plugin-specific path from the request URI.
+     * Returns the part of the URI below the plugin key, or an empty string.
      */
-    private String extractPluginPath(String requestUri, String pluginKey) {
-        // Remove /api/v1/proxy/plugins/{pluginKey} prefix
-        String prefix = "/api/v1/proxy/plugins/" + pluginKey;
-        if (requestUri.startsWith(prefix)) {
-            String path = requestUri.substring(prefix.length());
-            return path.isEmpty() ? "" : path;
-        }
-        return "";
+    private static String pluginPath(String requestUri, String pluginKey) {
+        String prefix = BASE_PATH + "/" + pluginKey;
+        return requestUri.startsWith(prefix) ? requestUri.substring(prefix.length()) : "";
     }
 
     /**
-     * Builds the target URL for the service layer.
+     * Copies the request headers and adds the forwarding headers.
      */
-    private String buildTargetUrl(String pluginKey, String pluginPath, String queryString) {
-        StringBuilder url = new StringBuilder(serviceLayerUrl);
-
-        // Remove trailing slash from base URL
-        if (url.charAt(url.length() - 1) == '/') {
-            url.setLength(url.length() - 1);
-        }
-
-        // Standard plugin endpoint pattern on service layer
-        url.append("/api/v1/plugins/").append(pluginKey);
-
-        // Add plugin-specific path
-        if (pluginPath != null && !pluginPath.isEmpty()) {
-            if (!pluginPath.startsWith("/")) {
-                url.append("/");
-            }
-            url.append(pluginPath);
-        }
-
-        // Add query string
-        if (queryString != null && !queryString.isEmpty()) {
-            url.append("?").append(queryString);
-        }
-
-        return url.toString();
-    }
-
-    /**
-     * Copies relevant headers from the incoming request.
-     */
-    private HttpHeaders copyHeaders(HttpServletRequest request) {
+    private static HttpHeaders forwardedHeaders(HttpServletRequest request) {
         HttpHeaders headers = new HttpHeaders();
-
-        Enumeration<String> headerNames = request.getHeaderNames();
-        while (headerNames.hasMoreElements()) {
-            String headerName = headerNames.nextElement();
-
-            // Skip hop-by-hop headers
-            if (isHopByHopHeader(headerName)) {
-                continue;
-            }
-
-            Enumeration<String> headerValues = request.getHeaders(headerName);
-            while (headerValues.hasMoreElements()) {
-                headers.add(headerName, headerValues.nextElement());
-            }
-        }
-
-        // Add forwarding headers
+        Collections.list(request.getHeaderNames()).forEach(name ->
+            headers.addAll(name, Collections.list(request.getHeaders(name))));
         headers.set("X-Forwarded-For", request.getRemoteAddr());
         headers.set("X-Forwarded-Proto", request.getScheme());
         headers.set("X-Forwarded-Host", request.getServerName());
-
         return headers;
-    }
-
-    /**
-     * Filters response headers to remove hop-by-hop headers.
-     */
-    private HttpHeaders filterResponseHeaders(HttpHeaders headers) {
-        HttpHeaders filtered = new HttpHeaders();
-        headers.forEach((name, values) -> {
-            if (!isHopByHopHeader(name)) {
-                filtered.addAll(name, values);
-            }
-        });
-        return filtered;
-    }
-
-    /**
-     * Checks if a header is a hop-by-hop header that should not be forwarded.
-     */
-    private boolean isHopByHopHeader(String headerName) {
-        String lower = headerName.toLowerCase();
-        return lower.equals("connection") ||
-               lower.equals("keep-alive") ||
-               lower.equals("proxy-authenticate") ||
-               lower.equals("proxy-authorization") ||
-               lower.equals("te") ||
-               lower.equals("trailers") ||
-               lower.equals("transfer-encoding") ||
-               lower.equals("upgrade") ||
-               lower.equals("host");
     }
 }
