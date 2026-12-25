@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.46](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.45...v1.4.46) (2026-12-25)
+
+
+### Bug Fixes
+
+* **deps:** update dependency org.springdoc:springdoc-openapi-starter-webmvc-ui to v3.3.1 ([#610](https://github.com/jrjohn/arcana-cloud-springboot/issues/610)) ([eeec9b4](https://github.com/jrjohn/arcana-cloud-springboot/commit/eeec9b4f8a8279d732d190516d4f492ccb16860f))
+
 ## [1.4.45](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.44...v1.4.45) (2026-12-23)
 
 
