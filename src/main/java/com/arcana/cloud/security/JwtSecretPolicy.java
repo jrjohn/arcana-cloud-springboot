@@ -24,6 +24,8 @@ final class JwtSecretPolicy {
     private static final List<String> EXAMPLE_MARKERS = List.of(
         "${", "change-this", "change-in-production", "change-me", "changeme", "secret-key");
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     private JwtSecretPolicy() {
     }
 
@@ -56,7 +58,7 @@ final class JwtSecretPolicy {
 
     private static String randomSecret() {
         byte[] bytes = new byte[MIN_LENGTH];
-        new SecureRandom().nextBytes(bytes);
+        RANDOM.nextBytes(bytes);
         return HexFormat.of().formatHex(bytes);
     }
 }
