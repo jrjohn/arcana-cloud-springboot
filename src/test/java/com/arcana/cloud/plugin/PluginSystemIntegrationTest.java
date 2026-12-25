@@ -13,6 +13,7 @@ import com.arcana.cloud.security.JwtTokenProvider;
 import com.arcana.cloud.security.UserPrincipal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -47,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Runs the application with plugins switched on and calls it over HTTP. The plugins are compiled from source here.
  */
+@Timeout(value = 5, unit = TimeUnit.MINUTES) // starts whole applications inside the tests
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 class PluginSystemIntegrationTest {
