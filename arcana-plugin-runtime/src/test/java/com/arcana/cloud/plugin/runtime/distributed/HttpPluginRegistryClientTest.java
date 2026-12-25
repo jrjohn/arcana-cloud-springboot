@@ -12,6 +12,7 @@ import org.springframework.web.client.RestTemplate;
 
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.QueueDispatcher;
 import okhttp3.mockwebserver.RecordedRequest;
 
 import java.io.IOException;
@@ -34,6 +35,10 @@ class HttpPluginRegistryClientTest {
     @BeforeEach
     void setUp() throws IOException {
         mockServer = new MockWebServer();
+        // Answer 404 instead of waiting forever when a test has queued no response
+        QueueDispatcher dispatcher = new QueueDispatcher();
+        dispatcher.setFailFast(true);
+        mockServer.setDispatcher(dispatcher);
         mockServer.start();
         restTemplate = new RestTemplate();
 

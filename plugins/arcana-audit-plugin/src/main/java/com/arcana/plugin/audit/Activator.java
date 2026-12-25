@@ -47,7 +47,7 @@ public class Activator implements BundleActivator {
         Dictionary<String, Object> restProps = new Hashtable<>();
         restProps.put("extension.type", "rest-extension");
         restProps.put("extension.key", "audit-rest");
-        restProps.put("path", "/api/v1/plugins/audit");
+        restProps.put("path", "/api/v1/ext/com.arcana.plugin.audit");
         restProps.put("plugin.key", "com.arcana.plugin.audit");
 
         AuditRestController restController = new AuditRestController(auditService);

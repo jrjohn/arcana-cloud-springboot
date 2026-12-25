@@ -25,11 +25,8 @@ data:
   redis.port: "6379"
 
   # Plugin Configuration
-  arcana.plugin.enabled: "true"
-  arcana.plugin.auto-install: "true"
+  arcana.plugin.enabled: "false"
   arcana.plugin.plugins-directory: "/app/plugins"
-  arcana.plugin.distributed.enabled: "true"
-  arcana.plugin.sync.interval: "30000"
 
   # Database Configuration
   database.host: "mysql"
@@ -59,11 +56,8 @@ data:
   redis.port: "6379"
 
   # Plugin Configuration
-  arcana.plugin.enabled: "true"
-  arcana.plugin.auto-install: "true"
+  arcana.plugin.enabled: "false"
   arcana.plugin.plugins-directory: "/app/plugins"
-  arcana.plugin.distributed.enabled: "true"
-  arcana.plugin.sync.interval: "30000"
 
   # Database Configuration
   database.host: "mysql"

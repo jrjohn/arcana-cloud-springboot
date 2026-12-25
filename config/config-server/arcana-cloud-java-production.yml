@@ -81,12 +81,10 @@ circuit-breaker:
   sliding-window-size: 20
   minimum-number-of-calls: 10
 
-# Plugin Security (strict in production)
+# Plugin Security
 arcana:
   plugin:
     security:
-      enabled: true
-      require-signed-plugins: true
       audit-enabled: true
       trusted-certificates-path: /etc/arcana/plugin-certs
 

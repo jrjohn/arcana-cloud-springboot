@@ -8,7 +8,7 @@ Spring Cloud Config provides server-side and client-side support for externalize
 
 - Centralized configuration management
 - Environment-specific configurations
-- Runtime configuration refresh
+- Refresh of `cors.*` values without a restart
 - Encrypted secrets support
 - Git-backed version control
 
@@ -47,7 +47,7 @@ Create a new Spring Boot application:
 // build.gradle.kts
 plugins {
     java
-    id("org.springframework.boot") version "4.0.0"
+    id("org.springframework.boot") version "4.1.2"
     id("io.spring.dependency-management") version "1.1.7"
 }
 
@@ -57,7 +57,7 @@ dependencies {
 
 dependencyManagement {
     imports {
-        mavenBom("org.springframework.cloud:spring-cloud-dependencies:2024.0.0")
+        mavenBom("org.springframework.cloud:spring-cloud-dependencies:2025.1.6")
     }
 }
 ```
@@ -135,8 +135,9 @@ The Arcana Cloud application already has Spring Cloud Config client configured. 
 # application.properties
 spring.cloud.config.enabled=true
 spring.cloud.config.uri=http://localhost:8888
-spring.config.import=configserver:
 ```
+
+If the config server cannot be reached, the server starts with its own values. With `spring.cloud.config.fail-fast=true` it stops instead.
 
 ### Profile-Based Configuration
 
@@ -146,13 +147,11 @@ The config server looks for files in this order:
 3. `application-{profile}.yml`
 4. `application.yml`
 
-For Arcana Cloud:
-- `arcana-cloud.yml` - Base configuration
-- `arcana-cloud-development.yml` - Development overrides
-- `arcana-cloud-production.yml` - Production overrides
-- `arcana-cloud-controller.yml` - Controller layer specific
-- `arcana-cloud-service.yml` - Service layer specific
-- `arcana-cloud-repository.yml` - Repository layer specific
+`{application}` is `spring.application.name`, which is `arcana-cloud-java`. The samples in `config/config-server/` have these names:
+- `arcana-cloud-java.yml` - Base configuration
+- `arcana-cloud-java-production.yml` - Production overrides
+
+Add `arcana-cloud-java-{profile}.yml` for any other profile.
 
 ### Connecting to Config Server
 
@@ -168,48 +167,37 @@ java -jar arcana-cloud.jar \
 
 ```
 config-repo/
-├── arcana-cloud.yml                    # Base config
-├── arcana-cloud-development.yml        # Dev environment
-├── arcana-cloud-production.yml         # Prod environment
-├── arcana-cloud-controller.yml         # Controller layer
-├── arcana-cloud-service.yml            # Service layer
-├── arcana-cloud-repository.yml         # Repository layer
-└── arcana-cloud-k8s.yml               # Kubernetes specific
+├── arcana-cloud-java.yml                    # Base config
+├── arcana-cloud-java-development.yml        # Dev environment
+├── arcana-cloud-java-production.yml         # Prod environment
+├── arcana-cloud-java-controller.yml         # Controller layer
+├── arcana-cloud-java-service.yml            # Service layer
+├── arcana-cloud-java-repository.yml         # Repository layer
+└── arcana-cloud-java-k8s.yml               # Kubernetes specific
 ```
 
 ## Runtime Configuration Refresh
 
-### Enable Refresh Endpoint
+The refresh endpoint is not exposed by default. To expose it:
 
 ```properties
-management.endpoints.web.exposure.include=refresh,health,info
+management.endpoints.web.exposure.include=health,info,refresh
 ```
 
-### Trigger Refresh
+It needs the `ADMIN` role:
 
 ```bash
-# Refresh single instance
-curl -X POST http://localhost:8080/actuator/refresh
-
-# Response shows changed properties
-["jwt.expiration", "circuit-breaker.failure-rate-threshold"]
+curl -X POST -H "Authorization: Bearer $TOKEN" http://localhost:8080/actuator/refresh
+# ["cors.allowed-origins"]
 ```
 
-### Using @RefreshScope
+The call applies to one process; repeat it for each one.
 
-Mark beans that should be recreated on refresh:
+### What a refresh changes
 
-```java
-@Service
-@RefreshScope
-public class DynamicConfigService {
+Only the CORS settings (`cors.*`) are read again. The response also lists other changed keys, but beans that are not refresh scoped keep their values until a restart. This includes the JWT secret, the circuit breaker thresholds and the database settings.
 
-    @Value("${circuit-breaker.failure-rate-threshold}")
-    private float failureThreshold;
-
-    // This bean will be recreated when config changes
-}
-```
+To make another setting refreshable, put `@RefreshScope` on the bean that reads it, as `corsConfigurationSource` in `CorsConfig` does, and add a test.
 
 ## Encrypting Secrets
 
@@ -273,8 +261,8 @@ curl http://localhost:8080/actuator/health
       "status": "UP",
       "details": {
         "propertySources": [
-          "arcana-cloud-production.yml",
-          "arcana-cloud.yml"
+          "arcana-cloud-java-production.yml",
+          "arcana-cloud-java.yml"
         ]
       }
     }
@@ -356,7 +344,7 @@ spec:
 ### Client Configuration for K8s
 
 ```yaml
-# arcana-cloud-k8s.yml
+# arcana-cloud-java-k8s.yml
 spring:
   cloud:
     config:
@@ -375,7 +363,7 @@ spring:
 config-repo/
 ├── application.yml           # Shared defaults
 ├── arcana-cloud/
-│   ├── arcana-cloud.yml     # App defaults
+│   ├── arcana-cloud-java.yml     # App defaults
 │   ├── development.yml
 │   ├── staging.yml
 │   └── production.yml
@@ -411,7 +399,7 @@ config-repo/
 
 ```bash
 # Check config server response
-curl http://localhost:8888/arcana-cloud/production
+curl http://localhost:8888/arcana-cloud-java/production
 
 # Verify client bootstrap
 java -jar app.jar --debug 2>&1 | grep -i config
@@ -419,7 +407,8 @@ java -jar app.jar --debug 2>&1 | grep -i config
 
 ### Refresh Not Working
 
-- Verify `@RefreshScope` on beans
+- Only `cors.*` is refreshed, see [What a refresh changes](#what-a-refresh-changes)
+- The caller needs the `ADMIN` role
 - Check actuator endpoint is exposed
 - Ensure `spring-boot-starter-actuator` is included
 
@@ -438,5 +427,4 @@ curl -X POST http://localhost:8888/decrypt -d "{cipher}..."
 1. **Phase 1**: Deploy config server with current properties
 2. **Phase 2**: Enable clients one service at a time
 3. **Phase 3**: Move sensitive configs to Vault
-4. **Phase 4**: Enable runtime refresh
-5. **Phase 5**: Implement GitOps workflow
+4. **Phase 4**: Implement GitOps workflow

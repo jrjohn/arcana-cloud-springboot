@@ -4,7 +4,16 @@ This guide explains the Plugin API versioning strategy and how to write compatib
 
 ## Overview
 
-The Arcana Cloud Plugin API uses semantic versioning (SemVer) with additional annotations to help plugin developers understand API stability and compatibility.
+The plugin API uses semantic versioning. The host checks two declarations when it installs a plugin, before any code of the plugin runs:
+
+| Declaration | Check |
+|-------------|-------|
+| `@RequiresApiVersion(minimum, maximum)` on any class of the bundle | The plugin API of the host must have the same major version, be at least `minimum` and at most `maximum` |
+| `Arcana-Min-Platform-Version` in the manifest | The platform (`arcana.plugin.platform-version`) must be at least this version |
+
+A plugin that does not fit is not installed. The log and the answer (422) name the class and both versions, for example `needs plugin API 1.2.0 but the host provides 1.0.0`.
+
+All other annotations (`@Since`, `@DeprecatedSince`, `@ApiVersion`, and `tested` in `@RequiresApiVersion`) are documentation for developers. The host does not read them.
 
 ## Version Format
 
@@ -144,22 +153,18 @@ int[] parts = PluginApiVersion.parseVersion("1.2.3");
 
 ## Plugin Manifest
 
-Add API version to your plugin's OSGi manifest:
-
 ```properties
-# MANIFEST.MF
-Bundle-Name: My Plugin
 Bundle-SymbolicName: com.example.myplugin
 Bundle-Version: 1.0.0
-Require-Capability: arcana.plugin.api;filter:="(&(version>=1.0.0)(!(version>=2.0.0)))"
-Plugin-Api-Version: 1.0.0
+Arcana-Plugin-Key: com.example.myplugin
+Arcana-Min-Platform-Version: 1.0.0
 ```
 
 ## Best Practices
 
 ### 1. Declare Minimum Version
 
-Always annotate your plugin class:
+Annotate a class of your plugin, for example the activator:
 
 ```java
 @RequiresApiVersion(minimum = "1.0.0", tested = "1.2.0")

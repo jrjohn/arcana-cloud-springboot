@@ -84,16 +84,35 @@ claims:
       - unreachableServiceTierOpensCircuitThenFailsFast
   - id: spring-cloud-config
     readme: "Spring Cloud Config client (optional, disabled by default)"
-    status: experimental
-    tests: []
+    wired:
+      - corsConfigurationSource
+    tests:
+      - src/test/java/com/arcana/cloud/config/SpringCloudConfigTest.java
+      - valueIsLoadedAtStartUpAndChangedByAnAdministratorsRefresh
   - id: osgi-plugins
-    readme: "OSGi Plugin System (Apache Felix"
-    status: experimental
-    tests: []
+    readme: "OSGi Plugin System (Apache Felix), off by default"
+    wired:
+      - PluginManager
+      - PluginSignatureVerifier
+      - PluginEndpointRegistrar
+    tests:
+      - src/test/java/com/arcana/cloud/plugin/PluginSystemIntegrationTest.java
+      - src/test/java/com/arcana/cloud/plugin/PluginSignatureVerifierTest.java
   - id: plugin-api-versioning
     readme: "Plugin API Versioning"
+    wired:
+      - PluginManifest
+    tests:
+      - src/test/java/com/arcana/cloud/plugin/PluginApiVersionCheckTest.java
+      - refusesUntrustedAndIncompatibleUploads
+  - id: plugin-sync
+    readme: "Plugin sync between pods"
+    status: experimental
+    tests: []
+  - id: plugin-other-extension-points
+    readme: "Plugin extension points for services"
     status: experimental
     tests: []
 non_features:
-  - readme: "Status as of 2026-12-10"
+  - readme: "Status as of 2026-12-25"
     reason: 說明段落,不是功能

@@ -1,5 +1,7 @@
 package com.arcana.cloud.plugin.version;
 
+import java.util.Optional;
+
 /**
  * Central class containing Plugin API version constants.
  *
@@ -133,6 +135,27 @@ public final class PluginApiVersion {
         }
 
         return result;
+    }
+
+    /**
+     * Explains why this API version cannot run a plugin with the given requirement.
+     *
+     * @param minimum the lowest API version the plugin needs
+     * @param maximum the highest API version the plugin supports, or null or empty for no limit
+     * @return the reason, or empty if the plugin is compatible
+     */
+    public static Optional<String> incompatibility(String minimum, String maximum) {
+        try {
+            if (parseVersion(minimum)[0] != MAJOR || compare(minimum, VERSION) > 0) {
+                return Optional.of("needs plugin API " + minimum + " but the host provides " + VERSION);
+            }
+            if (maximum != null && !maximum.isEmpty() && compare(VERSION, maximum) > 0) {
+                return Optional.of("supports plugin API up to " + maximum + " but the host provides " + VERSION);
+            }
+            return Optional.empty();
+        } catch (IllegalArgumentException e) {
+            return Optional.of("declares an unreadable plugin API version: " + e.getMessage());
+        }
     }
 
     /**

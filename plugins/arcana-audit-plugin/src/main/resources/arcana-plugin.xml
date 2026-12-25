@@ -23,7 +23,7 @@
 
     <!-- REST Extensions -->
     <rest-extension key="audit-rest"
-                    path="/api/v1/plugins/audit"
+                    path="/api/v1/ext/com.arcana.plugin.audit"
                     class="com.arcana.plugin.audit.AuditRestController">
         <description>Audit log REST API endpoints</description>
         <requires-permission>ADMIN</requires-permission>

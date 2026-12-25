@@ -404,6 +404,8 @@ class PluginHttpClientTest {
         @DisplayName("Should return BAD_GATEWAY on proxy failure")
         void shouldReturnBadGatewayOnProxyFailure() {
             // Given
+            // Twice: the JDK client repeats a GET once after a lost connection
+            mockServer.enqueue(new MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AFTER_REQUEST));
             mockServer.enqueue(new MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AFTER_REQUEST));
 
             // When

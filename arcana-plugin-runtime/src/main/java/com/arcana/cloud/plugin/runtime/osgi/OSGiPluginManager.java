@@ -4,309 +4,159 @@ import com.arcana.cloud.plugin.lifecycle.PluginState;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleException;
-import org.osgi.framework.BundleListener;
-import org.osgi.framework.BundleEvent;
+import org.osgi.framework.ServiceReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Manages OSGi bundles representing plugins.
+ * Installs, starts and stops the bundles behind the plugins.
  *
- * <p>This class provides high-level operations for installing, starting,
- * stopping, and uninstalling plugin bundles.</p>
+ * <p>Plugin code runs on its own thread while a bundle starts or stops, so an activator that never returns
+ * costs the caller at most the configured timeout.</p>
  */
-public class OSGiPluginManager implements BundleListener {
+public class OSGiPluginManager {
 
     private static final Logger log = LoggerFactory.getLogger(OSGiPluginManager.class);
 
-    private static final String ARCANA_PLUGIN_KEY = "Arcana-Plugin-Key";
-    @SuppressWarnings("unused")
-    private static final String ARCANA_PLUGIN_NAME = "Arcana-Plugin-Name";
-
     private final BundleContext bundleContext;
-    private final Map<String, Bundle> pluginBundles;
-    private final Map<Long, String> bundleIdToPluginKey;
-    private final List<PluginBundleListener> listeners;
+    private final long timeoutMillis;
+    private final Map<String, Bundle> pluginBundles = new ConcurrentHashMap<>();
 
     /**
-     * Creates a new OSGi plugin manager.
+     * Creates the manager.
      *
-     * @param bundleContext the OSGi bundle context
+     * @param bundleContext the system bundle context
+     * @param timeoutMillis how long one plugin may take to start or stop
      */
-    public OSGiPluginManager(BundleContext bundleContext) {
+    public OSGiPluginManager(BundleContext bundleContext, long timeoutMillis) {
         this.bundleContext = bundleContext;
-        this.pluginBundles = new ConcurrentHashMap<>();
-        this.bundleIdToPluginKey = new ConcurrentHashMap<>();
-        this.listeners = new ArrayList<>();
-
-        // Register as bundle listener
-        bundleContext.addBundleListener(this);
-
-        // Scan for already installed bundles
-        scanInstalledBundles();
+        this.timeoutMillis = timeoutMillis;
     }
 
     /**
-     * Scans for bundles already installed in the framework.
+     * Installs a bundle without starting it.
      */
-    private void scanInstalledBundles() {
-        for (Bundle bundle : bundleContext.getBundles()) {
-            String pluginKey = getPluginKey(bundle);
-            if (pluginKey != null) {
-                registerPluginBundle(pluginKey, bundle);
-            }
-        }
+    public void installPlugin(String pluginKey, InputStream content) throws BundleException {
+        pluginBundles.put(pluginKey, bundleContext.installBundle("plugin:" + pluginKey, content));
     }
 
     /**
-     * Installs a plugin bundle from a file path.
+     * Starts a plugin.
      *
-     * @param bundlePath path to the bundle JAR
-     * @return the installed bundle
-     * @throws BundleException if installation fails
-     */
-    public Bundle installPlugin(Path bundlePath) throws BundleException {
-        log.info("Installing plugin bundle: {}", bundlePath);
-
-        String location = bundlePath.toUri().toString();
-        Bundle bundle = bundleContext.installBundle(location);
-
-        String pluginKey = getPluginKey(bundle);
-        if (pluginKey != null) {
-            registerPluginBundle(pluginKey, bundle);
-            log.info("Plugin installed: {} (bundle id: {})", pluginKey, bundle.getBundleId());
-        } else {
-            log.warn("Bundle {} does not have Arcana-Plugin-Key header", bundle.getSymbolicName());
-        }
-
-        return bundle;
-    }
-
-    /**
-     * Installs a plugin bundle from an input stream.
-     *
-     * @param location unique location identifier
-     * @param inputStream the bundle content
-     * @return the installed bundle
-     * @throws BundleException if installation fails
-     */
-    public Bundle installPlugin(String location, InputStream inputStream) throws BundleException {
-        Bundle bundle = bundleContext.installBundle(location, inputStream);
-
-        String pluginKey = getPluginKey(bundle);
-        if (pluginKey != null) {
-            registerPluginBundle(pluginKey, bundle);
-        }
-
-        return bundle;
-    }
-
-    /**
-     * Starts (enables) a plugin.
-     *
-     * @param pluginKey the plugin key
-     * @throws BundleException if start fails
+     * @throws BundleException if it cannot be resolved, its activator fails, or it takes too long
      */
     public void startPlugin(String pluginKey) throws BundleException {
         Bundle bundle = pluginBundles.get(pluginKey);
-        if (bundle == null) {
-            throw new IllegalArgumentException("Plugin not found: " + pluginKey);
-        }
-
-        log.info("Starting plugin: {}", pluginKey);
-        bundle.start();
+        AtomicBoolean abandoned = new AtomicBoolean();
+        runWithTimeout("start", pluginKey, () -> {
+            bundle.start();
+            if (abandoned.get()) {
+                log.warn("Plugin {} started after its time limit; stopping it", pluginKey);
+                bundle.stop();
+            }
+            return null;
+        }, abandoned);
     }
 
     /**
-     * Stops (disables) a plugin.
-     *
-     * @param pluginKey the plugin key
-     * @throws BundleException if stop fails
+     * Stops a plugin.
      */
     public void stopPlugin(String pluginKey) throws BundleException {
         Bundle bundle = pluginBundles.get(pluginKey);
-        if (bundle == null) {
-            throw new IllegalArgumentException("Plugin not found: " + pluginKey);
-        }
-
-        log.info("Stopping plugin: {}", pluginKey);
-        bundle.stop();
+        runWithTimeout("stop", pluginKey, () -> {
+            bundle.stop();
+            return null;
+        }, new AtomicBoolean());
     }
 
     /**
-     * Uninstalls a plugin.
-     *
-     * @param pluginKey the plugin key
-     * @throws BundleException if uninstall fails
+     * Stops a plugin if needed and removes it.
      */
     public void uninstallPlugin(String pluginKey) throws BundleException {
         Bundle bundle = pluginBundles.get(pluginKey);
-        if (bundle == null) {
-            throw new IllegalArgumentException("Plugin not found: " + pluginKey);
-        }
+        runWithTimeout("uninstall", pluginKey, () -> {
+            bundle.uninstall();
+            return null;
+        }, new AtomicBoolean());
+        pluginBundles.remove(pluginKey);
+    }
 
-        log.info("Uninstalling plugin: {}", pluginKey);
-        bundle.uninstall();
-        unregisterPluginBundle(pluginKey);
+    private void runWithTimeout(String action, String pluginKey, Callable<Void> work, AtomicBoolean abandoned)
+            throws BundleException {
+        FutureTask<Void> task = new FutureTask<>(work);
+        Thread thread = new Thread(task, "plugin-" + action + "-" + pluginKey);
+        thread.setDaemon(true);
+        thread.start();
+        try {
+            task.get(timeoutMillis, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            abandoned.set(true);
+            task.cancel(true);
+            throw new BundleException("did not " + action + " within " + timeoutMillis + " ms", e);
+        } catch (InterruptedException e) {
+            abandoned.set(true);
+            task.cancel(true);
+            Thread.currentThread().interrupt();
+            throw new BundleException("interrupted", e);
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof BundleException failure) {
+                throw failure;
+            }
+            throw new BundleException("could not " + action, e.getCause());
+        }
     }
 
     /**
-     * Updates a plugin bundle.
-     *
-     * @param pluginKey the plugin key
-     * @param bundlePath path to the new bundle JAR
-     * @throws BundleException if update fails
-     */
-    public void updatePlugin(String pluginKey, Path bundlePath) throws BundleException {
-        Bundle bundle = pluginBundles.get(pluginKey);
-        if (bundle == null) {
-            throw new IllegalArgumentException("Plugin not found: " + pluginKey);
-        }
-
-        log.info("Updating plugin: {} from {}", pluginKey, bundlePath);
-        try (InputStream is = Files.newInputStream(bundlePath)) {
-            bundle.update(is);
-        } catch (Exception e) {
-            throw new BundleException("Failed to update plugin: " + pluginKey, e);
-        }
-    }
-
-    /**
-     * Returns the state of a plugin.
-     *
-     * @param pluginKey the plugin key
-     * @return the plugin state
+     * Gets the state of a plugin; {@code UNINSTALLED} if there is none with this key.
      */
     public PluginState getPluginState(String pluginKey) {
         Bundle bundle = pluginBundles.get(pluginKey);
-        if (bundle == null) {
-            return PluginState.UNINSTALLED;
-        }
-        return PluginState.fromOsgiState(bundle.getState());
+        return bundle == null ? PluginState.UNINSTALLED : PluginState.fromOsgiState(bundle.getState());
     }
 
     /**
-     * Returns all registered plugin keys.
-     *
-     * @return set of plugin keys
+     * Gets the keys of all installed plugins.
      */
     public Set<String> getPluginKeys() {
-        return Collections.unmodifiableSet(pluginBundles.keySet());
+        return Set.copyOf(pluginBundles.keySet());
     }
 
     /**
-     * Returns the bundle for a plugin.
-     *
-     * @param pluginKey the plugin key
-     * @return the bundle or null
+     * Gets the extension objects a started plugin has registered.
      */
-    public Bundle getPluginBundle(String pluginKey) {
-        return pluginBundles.get(pluginKey);
-    }
-
-    /**
-     * Returns the plugin key from bundle headers.
-     */
-    private String getPluginKey(Bundle bundle) {
-        Dictionary<String, String> headers = bundle.getHeaders();
-        return headers.get(ARCANA_PLUGIN_KEY);
-    }
-
-    /**
-     * Registers a plugin bundle.
-     */
-    private void registerPluginBundle(String pluginKey, Bundle bundle) {
-        pluginBundles.put(pluginKey, bundle);
-        bundleIdToPluginKey.put(bundle.getBundleId(), pluginKey);
-    }
-
-    /**
-     * Unregisters a plugin bundle.
-     */
-    private void unregisterPluginBundle(String pluginKey) {
-        Bundle bundle = pluginBundles.remove(pluginKey);
-        if (bundle != null) {
-            bundleIdToPluginKey.remove(bundle.getBundleId());
-        }
-    }
-
-    /**
-     * Adds a plugin bundle listener.
-     *
-     * @param listener the listener
-     */
-    public void addListener(PluginBundleListener listener) {
-        listeners.add(listener);
-    }
-
-    /**
-     * Removes a plugin bundle listener.
-     *
-     * @param listener the listener
-     */
-    public void removeListener(PluginBundleListener listener) {
-        listeners.remove(listener);
-    }
-
-    @Override
-    public void bundleChanged(BundleEvent event) {
-        Bundle bundle = event.getBundle();
-        String pluginKey = bundleIdToPluginKey.get(bundle.getBundleId());
-
-        if (pluginKey == null) {
-            // Check if this is a new plugin bundle
-            pluginKey = getPluginKey(bundle);
-            if (pluginKey != null && event.getType() == BundleEvent.INSTALLED) {
-                registerPluginBundle(pluginKey, bundle);
+    public List<Extension> getExtensions(String pluginKey) {
+        List<Extension> extensions = new ArrayList<>();
+        ServiceReference<?>[] references = pluginBundles.get(pluginKey).getRegisteredServices();
+        if (references != null) {
+            for (ServiceReference<?> reference : references) {
+                Object service = bundleContext.getService(reference);
+                if (reference.getProperty("extension.type") instanceof String type && service != null) {
+                    extensions.add(new Extension(type, service));
+                }
             }
         }
-
-        if (pluginKey != null) {
-            PluginState state = PluginState.fromOsgiState(bundle.getState());
-            notifyListeners(pluginKey, event.getType(), state);
-
-            if (event.getType() == BundleEvent.UNINSTALLED) {
-                unregisterPluginBundle(pluginKey);
-            }
-        }
-    }
-
-    private void notifyListeners(String pluginKey, int eventType, PluginState state) {
-        for (PluginBundleListener listener : listeners) {
-            try {
-                listener.onPluginStateChanged(pluginKey, eventType, state);
-            } catch (Exception e) {
-                log.error("Error notifying plugin listener", e);
-            }
-        }
+        return extensions;
     }
 
     /**
-     * Shuts down the plugin manager.
+     * An object a plugin contributes to the platform.
+     *
+     * @param type    the {@code extension.type} service property
+     * @param service the contributed object
      */
-    public void shutdown() {
-        bundleContext.removeBundleListener(this);
-        pluginBundles.clear();
-        bundleIdToPluginKey.clear();
-    }
-
-    /**
-     * Listener for plugin bundle events.
-     */
-    public interface PluginBundleListener {
-        /**
-         * Called when a plugin's state changes.
-         *
-         * @param pluginKey the plugin key
-         * @param eventType the OSGi bundle event type
-         * @param newState the new plugin state
-         */
-        void onPluginStateChanged(String pluginKey, int eventType, PluginState newState);
+    public record Extension(String type, Object service) {
     }
 }
