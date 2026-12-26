@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.grpc.server.lifecycle.GrpcServerLifecycle;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -68,7 +69,7 @@ class LayeredGrpcMutualTlsTest {
     }
 
     private static int grpcPort(ConfigurableApplicationContext layer) {
-        return layer.getEnvironment().getRequiredProperty("local.grpc.port", Integer.class);
+        return layer.getBean(GrpcServerLifecycle.class).getPort();
     }
 
     private static ConfigurableApplicationContext start(String layer, String... settings) {

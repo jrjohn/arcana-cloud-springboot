@@ -7,6 +7,9 @@ import com.arcana.cloud.grpc.AuthResponse;
 import com.arcana.cloud.grpc.AuthServiceGrpc;
 import com.arcana.cloud.grpc.ExistsByUsernameRequest;
 import com.arcana.cloud.grpc.ExistsResponse;
+import com.arcana.cloud.grpc.ListUsersRequest;
+import com.arcana.cloud.grpc.ListUsersResponse;
+import com.arcana.cloud.grpc.PageInfo;
 import com.arcana.cloud.grpc.UserServiceGrpc;
 import com.arcana.cloud.repository.impl.grpc.GrpcUserRepositoryImpl;
 import io.grpc.Server;
@@ -100,7 +103,7 @@ class GrpcClientTlsTest {
             assertThat(context.getBean(GrpcUserServiceClient.class).existsByUsername("alice")).isTrue();
         });
         serviceLayer(tls).run(context ->
-            assertThat(context.getBean(GrpcUserRepositoryImpl.class).existsByUsername("alice")).isTrue());
+            assertThat(context.getBean(GrpcUserRepositoryImpl.class).count()).isEqualTo(1));
         assertThat(received).hasValue(3);
     }
 
@@ -115,7 +118,7 @@ class GrpcClientTlsTest {
         });
         serviceLayer(tls).run(context -> {
             GrpcUserRepositoryImpl users = context.getBean(GrpcUserRepositoryImpl.class);
-            assertThatThrownBy(() -> users.existsByUsername("alice")).isInstanceOf(StatusRuntimeException.class);
+            assertThatThrownBy(users::count).isInstanceOf(StatusRuntimeException.class);
         });
         assertThat(received).as("requests that reached the server").hasValue(0);
     }
@@ -169,6 +172,13 @@ class GrpcClientTlsTest {
             public void existsByUsername(ExistsByUsernameRequest request, StreamObserver<ExistsResponse> observer) {
                 received.incrementAndGet();
                 observer.onNext(ExistsResponse.newBuilder().setExists(true).build());
+                observer.onCompleted();
+            }
+
+            @Override
+            public void listUsers(ListUsersRequest request, StreamObserver<ListUsersResponse> observer) {
+                received.incrementAndGet();
+                observer.onNext(ListUsersResponse.newBuilder().setPageInfo(PageInfo.newBuilder().setTotalElements(1)).build());
                 observer.onCompleted();
             }
         };
