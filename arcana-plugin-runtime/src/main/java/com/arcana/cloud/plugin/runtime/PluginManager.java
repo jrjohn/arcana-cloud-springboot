@@ -140,7 +140,7 @@ public class PluginManager implements PluginAccessor, SmartLifecycle {
         refusedAtStartup = 0;
         for (Path file : pluginFiles()) {
             try {
-                String key = install(file, file, SYSTEM).key();
+                String key = installFile(file, file, SYSTEM).key();
                 if (config.isAutoStart()) {
                     enablePlugin(key, SYSTEM);
                 }
@@ -190,13 +190,36 @@ public class PluginManager implements PluginAccessor, SmartLifecycle {
      */
     public synchronized PluginStatus installPlugin(Path upload, String actor) {
         ensureRunning();
-        return install(upload, null, actor);
+        return installFile(upload, null, actor);
+    }
+
+    /**
+     * Installs an uploaded plugin. The content goes straight into the private staging directory, never through
+     * the shared temporary directory of the machine.
+     *
+     * @param upload the content of the plugin file; the caller closes it
+     * @param actor  who asked for it, for the audit log
+     * @return the installed plugin
+     */
+    public synchronized PluginStatus installPlugin(InputStream upload, String actor) {
+        ensureRunning();
+        return install(upload, "upload", null, actor);
+    }
+
+    private PluginStatus installFile(Path file, Path stored, String actor) {
+        String name = file.getFileName().toString();
+        try (InputStream content = Files.newInputStream(file)) {
+            return install(content, name, stored, actor);
+        } catch (IOException e) {
+            audit.logInstall(name, null, actor, false, e.getMessage());
+            throw new PluginException(Reason.FAILED, "Plugin " + name + " could not be read", e);
+        }
     }
 
     /** Installs from a private copy, so that the bytes checked are the bytes loaded. */
-    private PluginStatus install(Path source, Path stored, String actor) {
+    private PluginStatus install(InputStream source, String name, Path stored, String actor) {
         Path copy = null;
-        String key = source.getFileName().toString();
+        String key = name;
         Path target = stored;
         try {
             copy = privateCopy(source);
@@ -225,11 +248,11 @@ public class PluginManager implements PluginAccessor, SmartLifecycle {
         }
     }
 
-    private Path privateCopy(Path source) throws IOException {
+    private Path privateCopy(InputStream in) throws IOException {
         Path staging = Files.createDirectories(config.cachePath().resolve("staging"));
         Path copy = Files.createTempFile(staging, "plugin", ".jar");
         long limit = securityConfig.getMaxPluginSizeBytes();
-        try (InputStream in = Files.newInputStream(source); var out = Files.newOutputStream(copy)) {
+        try (var out = Files.newOutputStream(copy)) {
             byte[] buffer = new byte[8192];
             long total = 0;
             for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {

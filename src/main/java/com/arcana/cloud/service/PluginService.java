@@ -3,7 +3,6 @@ package com.arcana.cloud.service;
 import com.arcana.cloud.dto.response.PluginHealthResponse;
 import com.arcana.cloud.dto.response.PluginResponse;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 
@@ -21,9 +20,8 @@ public interface PluginService {
      * Installs an uploaded plugin without starting it.
      *
      * @param content the plugin JAR file
-     * @throws IOException if the upload cannot be read
      */
-    PluginResponse install(InputStream content) throws IOException;
+    PluginResponse install(InputStream content);
 
     PluginResponse enable(String key);
 

@@ -11,11 +11,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 @Service
@@ -35,14 +31,8 @@ public class PluginServiceImpl implements PluginService {
     }
 
     @Override
-    public PluginResponse install(InputStream content) throws IOException {
-        Path upload = Files.createTempFile("plugin-upload", ".jar");
-        try {
-            Files.copy(content, upload, StandardCopyOption.REPLACE_EXISTING);
-            return toResponse(pluginManager.installPlugin(upload, currentUser()));
-        } finally {
-            Files.deleteIfExists(upload);
-        }
+    public PluginResponse install(InputStream content) {
+        return toResponse(pluginManager.installPlugin(content, currentUser()));
     }
 
     @Override
