@@ -14,7 +14,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.support.GenericApplicationContext;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -151,6 +153,21 @@ class PluginManagerTest {
         assertRefused(Reason.REJECTED, () -> manager.installPlugin(file("b"), "admin"));
         security.setMaxPluginSizeBytes(10);
         assertRefused(Reason.REJECTED, () -> manager.installPlugin(file("b"), "admin"));
+        try (Stream<Path> staged = Files.list(directory.resolve("cache/staging"))) {
+            assertEquals(0, staged.count());
+        }
+    }
+
+    @Test
+    void anUploadIsCheckedLikeAFileAndLeavesNothingBehind() throws IOException {
+        manager.start();
+        try (InputStream content = Files.newInputStream(file("a"))) {
+            assertEquals(PluginState.INSTALLED, manager.installPlugin(content, "admin").state());
+        }
+        assertTrue(manager.isPluginInstalled("a"));
+        assertRefused(Reason.REJECTED,
+            () -> manager.installPlugin(new ByteArrayInputStream(new byte[] {1, 2, 3}), "admin"));
+        assertRefused(Reason.FAILED, () -> manager.installPlugin(directory.resolve("missing.jar"), "admin"));
         try (Stream<Path> staged = Files.list(directory.resolve("cache/staging"))) {
             assertEquals(0, staged.count());
         }
