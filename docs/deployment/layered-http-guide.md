@@ -11,6 +11,10 @@ In layered HTTP mode, the application is split into separate deployable units:
 
 Communication between layers uses REST APIs.
 
+> With `communication.protocol=http` only the call from the controller to the service layer goes over HTTP; the
+> service layer then reads the database itself. A separate repository layer needs gRPC, see the
+> [gRPC guide](layered-grpc-guide.md). HTTP calls are encrypted only if `service.http.url` is an `https://` address.
+
 ## Architecture
 
 ```

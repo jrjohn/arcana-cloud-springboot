@@ -343,7 +343,7 @@ go install github.com/fullstorydev/grpcurl/cmd/grpcurl@latest
 Test gRPC endpoints:
 ```bash
 # List services
-grpcurl -plaintext localhost:9091 list
+grpcurl -plaintext localhost:9091 list   # with TLS: -cacert ca.crt instead of -plaintext
 
 # Describe service
 grpcurl -plaintext localhost:9091 describe com.arcana.cloud.grpc.UserService
@@ -363,30 +363,46 @@ BloomRPC provides a GUI for gRPC testing:
 
 ### Enable TLS
 
+Calling layers (controller, and service with `repository.mode=grpc`). All their gRPC clients use these settings:
+
 ```properties
-# application.properties
 grpc.client.tls.enabled=true
 grpc.client.tls.trust-cert-path=/path/to/ca.crt
+# mutual TLS only
 grpc.client.tls.client-cert-path=/path/to/client.crt
 grpc.client.tls.client-key-path=/path/to/client.key
 ```
 
+Called layers (service, repository):
+
+```properties
+spring.ssl.bundle.pem.grpc.keystore.certificate=file:/path/to/server.crt
+spring.ssl.bundle.pem.grpc.keystore.private-key=file:/path/to/server.key
+spring.grpc.server.ssl.bundle=grpc
+# mutual TLS only: refuse callers without a certificate of this CA
+spring.ssl.bundle.pem.grpc.truststore.certificate=file:/path/to/ca.crt
+spring.grpc.server.ssl.client-auth=require
+```
+
+Switch both sides together: a caller with TLS refuses a plaintext server, and the other way round.
+
 ### Generate Certificates
 
+The server certificate must name the host that callers use in `service.grpc.url` or `repository.grpc.url`
+(here `service` and `repository`); a certificate for another name is refused.
+
 ```bash
-# Generate CA
-openssl genrsa -out ca.key 4096
-openssl req -new -x509 -days 365 -key ca.key -out ca.crt
+# CA
+openssl req -x509 -newkey rsa:4096 -nodes -days 365 -keyout ca.key -out ca.crt -subj "/CN=Arcana internal CA"
 
-# Generate Server Certificate
-openssl genrsa -out server.key 4096
-openssl req -new -key server.key -out server.csr
-openssl x509 -req -days 365 -in server.csr -CA ca.crt -CAkey ca.key -out server.crt
+# Server certificate
+openssl req -newkey rsa:4096 -nodes -keyout server.key -out server.csr -subj "/CN=arcana-server"
+printf "subjectAltName=DNS:service,DNS:repository" > server.ext
+openssl x509 -req -days 365 -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -extfile server.ext -out server.crt
 
-# Generate Client Certificate
-openssl genrsa -out client.key 4096
-openssl req -new -key client.key -out client.csr
-openssl x509 -req -days 365 -in client.csr -CA ca.crt -CAkey ca.key -out client.crt
+# Client certificate (mutual TLS only)
+openssl req -newkey rsa:4096 -nodes -keyout client.key -out client.csr -subj "/CN=arcana-client"
+openssl x509 -req -days 365 -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out client.crt
 ```
 
 ## Performance Tuning
