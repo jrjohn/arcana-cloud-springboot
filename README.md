@@ -21,7 +21,7 @@
 
 Enterprise-grade Spring Boot platform with a **five-layer clean architecture** (Controller → Service → Repository → DAO → DB), **dual protocol** between tiers (gRPC or HTTP REST), **three interchangeable ORMs** (JPA / MyBatis / MongoDB) and **five deployment modes** from a single JAR to Kubernetes. Layered gRPC clients are protected by **Resilience4j circuit breakers**.
 
-> **Experimental — not wired into the application yet:** the OSGi plugin runtime (`arcana-plugin-runtime`) and plugin API version checks are separate modules with their own unit tests, but the Spring Boot app does not load them (the plugin runtime is a `testImplementation` dependency only). See [Plugin System](#plugin-system-osgi).
+> **Still Experimental:** plugin sync between Kubernetes pods, and the plugin extension points other than REST endpoints. See [Plugin System](#plugin-system-osgi).
 
 ## Start here
 
@@ -186,7 +186,7 @@ flowchart TB
 
 ### DAO Layer Benefits
 
-Status as of 2026-12-10. Every item below is checked by arch-qube rule `readme-claims` against [`docs/readme-claims.yaml`](docs/readme-claims.yaml).
+Status as of 2026-12-25. Every item below is checked by arch-qube rule `readme-claims` against [`docs/readme-claims.yaml`](docs/readme-claims.yaml).
 
 **Architecture**
 - Five-Layer Clean Architecture (Controller → Service → Repository → DAO → DB)
@@ -207,15 +207,19 @@ Status as of 2026-12-10. Every item below is checked by arch-qube rule `readme-c
 - Resilience4j Circuit Breaker on the layered gRPC clients, with configurable thresholds (`circuit-breaker.*`)
 
 **Configuration**
-- Spring Cloud Config client (optional, disabled by default) — Experimental: the client starter is on the classpath, but loading values from a config server is not tested, and runtime refresh (`@RefreshScope`) is not implemented.
+- Spring Cloud Config client (optional, disabled by default): values are loaded from a config server at start-up, and the server starts with its own values if the config server cannot be reached. `POST /actuator/refresh` (admin only, not exposed by default) applies changed `cors.*` values without a restart; every other setting needs a restart.
 
-**Experimental (modules exist, not loaded by the app)**
-- OSGi Plugin System (Apache Felix, hot deployment, extension points, Spring-OSGi bridge, bean whitelisting, JAR signature verification, plugin audit logging) — Experimental, not wired into the host
-- Plugin API Versioning (`@Since`, `@RequiresApiVersion`, deprecation) — Experimental, annotations only; the host does not check them
+**Plugins**
+- OSGi Plugin System (Apache Felix), off by default: loads trusted bundles from a directory, publishes their REST endpoints under `/api/v1/ext/{pluginKey}`, and lets administrators install, start, stop and remove them. **Plugins run in the server process without a sandbox**; see [Plugin System](#plugin-system-osgi).
+- Plugin API Versioning: a plugin whose `@RequiresApiVersion` or `Arcana-Min-Platform-Version` does not fit the host is refused with the reason. `@Since` and the deprecation annotations are documentation only.
+
+**Experimental**
+- Plugin sync between pods (Redis or HTTP registry) — Experimental: classes and unit tests with mocks exist in `arcana-plugin-runtime`, but the app does not use them
+- Plugin extension points for services, event listeners, scheduled jobs and server-side rendered views — Experimental: the annotations exist, but the host ignores them
 
 ## Deployment Modes
 
-The platform supports five deployment configurations (plugin sync in the K8s modes is Experimental, see [Plugin System](#plugin-system-osgi)):
+The platform supports five deployment configurations (plugin sync is Experimental and not active in any mode, see [Plugin System](#plugin-system-osgi)):
 
 ```mermaid
 flowchart TB
@@ -235,14 +239,10 @@ flowchart TB
 
     subgraph K8sHTTP["4. K8s + HTTP"]
         KH_C[Controller Pods] -->|HTTP| KH_S[Service Pods]
-        KH_S -->|Redis| KH_REDIS[(Plugin Sync)]
-        KH_S -->|PVC| KH_PVC[(Shared Plugins)]
     end
 
     subgraph K8sGRPC["5. K8s + gRPC"]
         KG_C[Controller Pods] -->|gRPC + TLS| KG_S[Service Pods]
-        KG_S -->|Redis| KG_REDIS[(Plugin Sync)]
-        KG_S -->|PVC| KG_PVC[(Shared Plugins)]
     end
 
     style Monolithic fill:#d1fae5
@@ -254,19 +254,37 @@ flowchart TB
 
 ### Deployment Mode Comparison
 
-| Mode | Protocol | Plugin Location | Plugin Sync | Use Case |
-|------|----------|-----------------|-------------|----------|
-| **Monolithic** | N/A | Local filesystem | N/A | Development, small deployments |
-| **Layered + HTTP** | HTTP REST | Service Layer | HTTP Proxy | Simple multi-tier |
-| **Layered + gRPC** | gRPC | Service Layer | gRPC | High-performance multi-tier |
-| **K8s + HTTP** | HTTP REST | Shared PVC | Redis + HTTP | Cloud-native, HTTP only |
-| **K8s + gRPC** | gRPC + TLS | Shared PVC | Redis + gRPC | Production, maximum performance |
+| Mode | Protocol | Use Case |
+|------|----------|----------|
+| **Monolithic** | N/A | Development, small deployments |
+| **Layered + HTTP** | HTTP REST | Simple multi-tier |
+| **Layered + gRPC** | gRPC | High-performance multi-tier |
+| **K8s + HTTP** | HTTP REST | Cloud-native, HTTP only |
+| **K8s + gRPC** | gRPC + TLS | Production, maximum performance |
+
+Each server process loads its own plugins directory. In the layered and K8s modes, install a plugin on every process that has to run it, and restart or manage each one separately.
 
 ## Plugin System (OSGi)
 
-> **Experimental.** This section describes the design of `arcana-plugin-runtime`. The module is unit-tested on its own, but the application does not start the Felix framework or call `PluginManager`; `PluginController` only stores and lists JAR files. The plugin sync columns in the deployment table above describe the same unwired design.
+Plugins are OSGi bundles (JAR files) that run in Apache Felix inside the server process. The plugin system is **off by default**. When it is on:
 
-The intended design is a JIRA-style plugin architecture using Apache Felix OSGi:
+- **No sandbox.** A plugin runs in the server process with the rights of the server: it can read files, open connections and use up memory. Load only code you would also build into the server.
+- **Only trusted files are loaded.** The SHA-256 of the file must be on the allow list, or every entry of the JAR must be signed by a certificate you trust. With neither configured, nothing is loaded. There is no switch that turns the check off.
+- **Order.** Plugins start before the server accepts requests and stop after it has finished the running ones.
+- **Failures stay local.** A file that is refused, does not start, or takes longer than `arcana.plugin.operation-timeout` is logged and left out; the server starts without it. An error in a plugin endpoint answers 500. An endpoint that never returns keeps its request thread busy; there is no time limit for calls.
+- **Core security comes first.** Plugin endpoints exist only below `/api/v1/ext/{pluginKey}`, always need a login, and cannot replace a core route. `requiresPermission` on the extension asks for a role in addition.
+- **Bean whitelist.** The host publishes only whitelisted bean types (`DataSource`, `PasswordEncoder` and beans marked `@ExportToOSGi` whose type is whitelisted) to plugins. This decides what is offered as a service; it is not a sandbox. The `DataSource` gives full access to the database.
+- **Audit log.** Installing, starting, stopping, removing, signature checks and bean access are logged with the user name.
+- **No hot reload.** The directory is read at start-up only. Later changes go through the management API.
+
+```properties
+arcana.plugin.enabled=true
+arcana.plugin.plugins-directory=plugins
+# sha256sum my-plugin.jar
+arcana.plugin.security.allowed-sha256=<digest>,<digest>
+# or: a directory with trusted publisher certificates (*.crt, *.pem, *.cer)
+arcana.plugin.security.trusted-certificates-path=config/plugin-certs
+```
 
 ```mermaid
 flowchart LR
@@ -309,69 +327,57 @@ sequenceDiagram
     participant PM as Plugin Manager
     participant Felix as Apache Felix
     participant Bundle as Plugin Bundle
-    participant Bridge as Spring-OSGi Bridge
-    participant Spring as Spring Context
+    participant MVC as Spring MVC
 
-    Admin->>PM: installPlugin(jarFile)
-    PM->>PM: Validate plugin descriptor
-    PM->>Felix: installBundle(jar)
-    Felix->>Bundle: Create bundle instance
-    Felix-->>PM: Bundle installed (INSTALLED)
+    Admin->>PM: POST /api/v1/plugins/install
+    PM->>PM: Copy, check digest or signature, check versions
+    PM->>Felix: installBundle
+    Felix-->>Admin: INSTALLED
 
-    Admin->>PM: enablePlugin(key)
-    PM->>Felix: startBundle(bundleId)
+    Admin->>PM: POST /api/v1/plugins/{key}/enable
+    PM->>Felix: start bundle (with time limit)
     Felix->>Bundle: Activator.start()
-    Bundle-->>Felix: Started (ACTIVE)
-
-    Felix->>Bridge: onBundleStarted(bundle)
-    Bridge->>Spring: registerBean(pluginServices)
-    Bridge-->>PM: Plugin fully activated
-    PM-->>Admin: Plugin enabled successfully
+    Bundle->>Felix: register REST extension
+    PM->>MVC: publish routes under /api/v1/ext/{key}
+    PM-->>Admin: ACTIVE
 ```
 
 ### Plugin Extension Points
 
-| Extension | Description | Example |
-|-----------|-------------|---------|
-| `@RestEndpointExtension` | Add REST endpoints | `/api/v1/plugins/audit/entries` |
-| `@ServiceExtension` | Register services | `AuditService` |
-| `@EventListenerExtension` | Handle platform events | `UserEventListener` |
-| `@ScheduledJobExtension` | Scheduled tasks | `AuditCleanupJob` |
+| Extension | Description | Status |
+|-----------|-------------|--------|
+| `@RestEndpointExtension` | REST endpoints, for example `/api/v1/ext/com.arcana.plugin.audit/entries` | Works |
+| `@ServiceExtension`, `@EventListenerExtension`, `@ScheduledJobExtension`, `@SSRViewExtension` | Services, platform events, scheduled tasks, views | Experimental: ignored by the host, with a warning in the log |
 
 ### Creating a Plugin
 
 ```java
-// Plugin main class
-@ArcanaPlugin(
-    key = "com.example.myplugin",
-    name = "My Plugin",
-    version = "1.0.0"
-)
-public class MyPlugin implements Plugin {
+// Bundle-Activator in the manifest
+public class Activator implements BundleActivator {
     @Override
-    public void onEnable() {
-        // Plugin enabled
+    public void start(BundleContext context) {
+        Hashtable<String, Object> properties = new Hashtable<>();
+        properties.put("extension.type", "rest-extension");
+        context.registerService(Object.class, new HelloController(), properties);
     }
 
     @Override
-    public void onDisable() {
-        // Plugin disabled
+    public void stop(BundleContext context) {
     }
 }
 
-// REST extension
-@RestEndpointExtension(
-    key = "my-api",
-    path = "/api/v1/plugins/myplugin"
-)
+@RestEndpointExtension(key = "hello", path = "")
+@RequiresApiVersion(minimum = "1.0.0")
 @RestController
-public class MyPluginController {
-    @GetMapping("/hello")
+public class HelloController {
+    @GetMapping("/hello") // GET /api/v1/ext/com.example.hello/hello
     public String hello() {
         return "Hello from plugin!";
     }
 }
 ```
+
+See the [Plugin Development Guide](docs/plugin-development-guide.md) and the sample in `plugins/arcana-audit-plugin`.
 
 ## Quick Start
 
@@ -455,19 +461,22 @@ COMMUNICATION_PROTOCOL=grpc ./scripts/start-layered.sh
 | `POST` | `/api/v1/auth/refresh` | Refresh token |
 | `POST` | `/api/v1/auth/logout` | Logout |
 
-### Plugins (Experimental)
+### Plugins
 
-`PluginController` stores and lists uploaded JAR files; it does not load them into OSGi (see [Plugin System](#plugin-system-osgi)).
+Management endpoints need the `ADMIN` role; the health endpoint needs a login. With plugins off, the list is empty and changes answer 503.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/v1/plugins` | List plugin records |
-| `GET` | `/api/v1/plugins/{key}` | Get plugin record |
-| `POST` | `/api/v1/plugins/{key}/enable` | Mark plugin enabled (admin only) |
-| `POST` | `/api/v1/plugins/{key}/disable` | Mark plugin disabled (admin only) |
-| `POST` | `/api/v1/plugins/install` | Upload plugin JAR (multipart) (admin only) |
-| `DELETE` | `/api/v1/plugins/{key}` | Remove plugin record (admin only) |
-| `GET` | `/api/v1/plugins/health` | Plugin endpoint health |
+| `GET` | `/api/v1/plugins` | List installed plugins |
+| `GET` | `/api/v1/plugins/{key}` | Get one plugin |
+| `POST` | `/api/v1/plugins/install` | Upload a trusted plugin JAR (multipart `file`); it is stored, not started |
+| `POST` | `/api/v1/plugins/{key}/enable` | Start a plugin and publish its endpoints |
+| `POST` | `/api/v1/plugins/{key}/disable` | Remove the endpoints and stop the plugin |
+| `DELETE` | `/api/v1/plugins/{key}` | Stop a plugin and delete its file |
+| `GET` | `/api/v1/plugins/health` | State of the plugin system |
+| any | `/api/v1/ext/{key}/**` | Endpoints of a running plugin |
+
+Uploads are limited by `spring.servlet.multipart.max-file-size` (Spring default: 1 MB). After a restart, all stored plugins are started.
 
 ## Performance Benchmarks
 
@@ -477,14 +486,16 @@ No measured benchmark results are published. Earlier versions of this README lis
 
 ### Spring Cloud Config (Optional)
 
-For centralized configuration management, enable Spring Cloud Config (values are loaded at startup; there is no runtime refresh):
+Off by default. When on, the server loads values from a config server at start-up:
 
 ```properties
-# Enable config server
 spring.cloud.config.enabled=true
 spring.cloud.config.uri=http://config-server:8888
-spring.config.import=configserver:
+# optional: apply changed cors.* values with POST /actuator/refresh (needs the ADMIN role)
+management.endpoints.web.exposure.include=health,info,refresh
 ```
+
+If the config server cannot be reached, the server logs it and starts with its own values. Set `spring.cloud.config.fail-fast=true` if it should not start instead.
 
 See [Spring Cloud Config Guide](docs/deployment/spring-cloud-config-guide.md) for detailed setup.
 
@@ -531,8 +542,8 @@ arcana-cloud-springboot/
 │       ├── config/                  # Configuration classes
 │       └── security/                # Security components
 │
-├── arcana-plugin-api/               # Plugin SDK (Experimental)
-├── arcana-plugin-runtime/           # OSGi Runtime (Experimental, not loaded by the app)
+├── arcana-plugin-api/               # Plugin SDK
+├── arcana-plugin-runtime/           # OSGi runtime (off by default)
 ├── plugins/                         # Plugin bundles
 │   └── arcana-audit-plugin/         # Sample plugin
 ├── arcana-web/                      # Web applications
@@ -588,7 +599,7 @@ MIT License.
 
 <div align="center">
 
-**Built with Spring Boot 4.1 | Java 25 | Spring Cloud 2025.1 | Gradle 9.9.3 | Apache Felix OSGi 8.0.0 | gRPC**
+**Built with Spring Boot 4.1 | Java 25 | Spring Cloud 2025.1 | Gradle 9.9.3 | Apache Felix 8.1.0 | gRPC**
 
 [View Test Report](docs/test-report/index.html)
 

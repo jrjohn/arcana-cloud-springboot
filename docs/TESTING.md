@@ -31,8 +31,13 @@ src/test/java/com/arcana/cloud/
 ├── controller/
 │   ├── PluginControllerTest.java          # REST API unit tests
 │   └── PluginProxyControllerTest.java     # Proxy controller unit tests
-└── integration/plugin/
-    ├── PluginMonolithicModeTest.java      # Monolithic mode integration
+├── config/
+│   └── SpringCloudConfigTest.java         # The app with a real config server
+├── plugin/
+│   ├── PluginSystemIntegrationTest.java   # The app with real plugins, over HTTP
+│   ├── PluginSignatureVerifierTest.java   # Digest list and JAR signatures
+│   └── PluginApiVersionCheckTest.java     # API and platform versions
+└── integration/plugin/                    # Mocked HTTP, gRPC and Redis; no plugin is loaded
     ├── PluginLayeredHttpModeTest.java     # Layered HTTP integration
     ├── PluginLayeredGrpcModeTest.java     # Layered gRPC integration
     ├── PluginK8sHttpModeTest.java         # K8s HTTP integration
@@ -54,24 +59,7 @@ arcana-plugin-runtime/src/test/java/com/arcana/cloud/plugin/
 
 #### PluginManagerTest
 
-Tests the core plugin management functionality:
-
-| Test Class | Description |
-|------------|-------------|
-| `InitializationTests` | Plugin system initialization behavior |
-| `PluginStateTests` | Plugin state transitions and validation |
-| `LifecycleListenerTests` | Lifecycle event listener management |
-| `ReadinessListenerTests` | Readiness notification handling |
-| `PluginAccessorTests` | Plugin retrieval and querying |
-| `WaitForInitializationTests` | Initialization timeout handling |
-| `ShutdownTests` | Graceful shutdown behavior |
-
-**Key Test Scenarios:**
-- Initialization when plugin system is disabled
-- State transitions (INSTALLED → ACTIVE → RESOLVED → UNINSTALLED)
-- Exception handling for uninitialized operations
-- Listener registration and removal
-- Extension point management
+Runs the manager with a real Felix framework and bundles that contain only a manifest: off by default, install/start/stop/remove, restart, nothing trusted, size and count limits, and a framework that cannot start.
 
 #### ExtensionRegistryTest
 
@@ -142,27 +130,7 @@ Tests plugin-to-plugin HTTP communication:
 
 #### PluginControllerTest
 
-Tests the plugin management REST API:
-
-| Test Class | Description |
-|------------|-------------|
-| `ListPluginsTests` | GET /api/v1/plugins |
-| `GetPluginTests` | GET /api/v1/plugins/{key} |
-| `InstallPluginTests` | POST /api/v1/plugins/install |
-| `EnablePluginTests` | POST /api/v1/plugins/{key}/enable |
-| `DisablePluginTests` | POST /api/v1/plugins/{key}/disable |
-| `UninstallPluginTests` | DELETE /api/v1/plugins/{key} |
-| `HealthCheckTests` | GET /api/v1/plugins/health |
-| `ReadinessCheckTests` | GET /api/v1/plugins/health/ready |
-| `LivenessCheckTests` | GET /api/v1/plugins/health/live |
-| `PluginWorkflowTests` | Complete lifecycle workflow |
-
-**Key Test Scenarios:**
-- CRUD operations for plugins
-- File upload validation (JAR files only)
-- Plugin state transitions
-- Health endpoint responses
-- Complete plugin lifecycle workflow
+Tests the status codes and answers of the management API with a mocked `PluginService`: list, install, start, stop, remove, upload validation, failures, and health.
 
 #### PluginProxyControllerTest
 
@@ -188,24 +156,9 @@ Tests the plugin proxy functionality for layered deployments:
 
 ## Integration Tests
 
-### Monolithic Mode (`PluginMonolithicModeTest`)
+### The Running Application (`PluginSystemIntegrationTest`)
 
-Tests plugin system in single-JVM deployment:
-
-| Test Class | Description |
-|------------|-------------|
-| `InstallationTests` | Plugin installation via REST |
-| `LifecycleTests` | Enable/disable/uninstall flow |
-| `HealthCheckTests` | Health endpoint validation |
-| `ErrorHandlingTests` | Error response validation |
-| `WorkflowTests` | Complete lifecycle workflow |
-| `MultiplePluginTests` | Managing multiple plugins |
-
-**Configuration:**
-- Profile: `test`
-- Direct method calls between layers
-- Local plugin storage
-- No distributed state
+Starts the server with plugins on and calls it over HTTP. The plugins are compiled from source by the test. It covers the trust check, plugin endpoints with and without a login, failing and hanging plugins, the bean whitelist, the audit log, the management API and its admin role, and the order of start and stop.
 
 ### Layered HTTP Mode (`PluginLayeredHttpModeTest`)
 
@@ -390,21 +343,9 @@ Common test annotations used:
 
 Test data is managed through:
 
-1. **Direct Registration**: `pluginController.registerPlugin(...)`
+1. **Plugins from source**: `PluginJar` compiles a plugin in the test
 2. **Mock Files**: `MockMultipartFile` for JAR uploads
 3. **JSON Fixtures**: Embedded JSON for API responses
-
-### State Reset
-
-Each test class resets state in `@BeforeEach`:
-
-```java
-@BeforeEach
-void setUp() {
-    pluginController.setPluginsInitialized(false);
-    // Additional cleanup...
-}
-```
 
 ## Troubleshooting
 
@@ -437,5 +378,5 @@ Run tests with debug output:
 ### Specific Test Debugging
 
 ```bash
-./gradlew test --tests "PluginManagerTest.InitializationTests" --debug
+./gradlew test --tests "PluginSystemIntegrationTest" --debug
 ```

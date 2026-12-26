@@ -1,6 +1,7 @@
 package com.arcana.cloud.exception;
 
 import com.arcana.cloud.dto.response.ApiResponse;
+import com.arcana.cloud.plugin.runtime.PluginException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -93,6 +95,28 @@ public class GlobalExceptionHandler {
         return ResponseEntity
             .status(HttpStatus.FORBIDDEN)
             .body(ApiResponse.error("Access denied"));
+    }
+
+    @ExceptionHandler(PluginException.class)
+    public ResponseEntity<ApiResponse<Void>> handlePlugin(PluginException ex, WebRequest request) {
+        log.warn("Plugin operation refused or failed: {}", ex.getMessage(), ex.getCause());
+        HttpStatus status = switch (ex.getReason()) {
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case ALREADY_INSTALLED -> HttpStatus.CONFLICT;
+            case REJECTED -> HttpStatus.UNPROCESSABLE_CONTENT;
+            case FAILED -> HttpStatus.INTERNAL_SERVER_ERROR;
+        };
+        return ResponseEntity
+            .status(status)
+            .body(ApiResponse.error(ex.getMessage()));
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleNoResource(NoResourceFoundException ex, WebRequest request) {
+        return ResponseEntity
+            .status(HttpStatus.NOT_FOUND)
+            .body(ApiResponse.error("Not found"));
     }
 
     @ExceptionHandler(SchedulerOperationException.class)

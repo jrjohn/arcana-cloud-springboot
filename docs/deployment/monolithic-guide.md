@@ -170,7 +170,7 @@ volumes:
 | `/actuator/health` | Overall application health |
 | `/actuator/health/liveness` | Kubernetes liveness probe |
 | `/actuator/health/readiness` | Kubernetes readiness probe |
-| `/api/v1/plugins/health` | Plugin system health |
+| `/api/v1/plugins/health` | Plugin system health (needs a login) |
 
 ### Verification Commands
 
@@ -182,7 +182,7 @@ curl http://localhost:8080/actuator/health
 curl http://localhost:8080/actuator/health | jq
 
 # Plugin system
-curl http://localhost:8080/api/v1/plugins/readiness
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/v1/plugins/health
 ```
 
 ## Logging
@@ -250,11 +250,10 @@ Unable to connect to Redis
 
 **Plugin System Not Starting**
 ```
-Plugin system initialization failed
+The plugin system could not start; the server runs without plugins
 ```
-- Check plugins directory exists: `plugins/`
-- Verify OSGi cache: `rm -rf plugins/.cache/*`
-- Check plugin JAR signatures if security is enabled
+- Check that the server can write to `arcana.plugin.plugins-directory` and `arcana.plugin.cache-dir`
+- A single plugin that is refused is logged with the reason, see the [plugin guide](../plugin-development-guide.md)
 
 **Memory Issues**
 ```
@@ -295,6 +294,6 @@ spring.datasource.hikari.idle-timeout=600000
 - [ ] Set `JWT_SECRET` (there is no default)
 - [ ] Use HTTPS in production
 - [ ] Configure CORS appropriately
-- [ ] Enable plugin signature verification
+- [ ] Keep plugins off unless needed; trust only digests or certificates you checked
 - [ ] Secure actuator endpoints
 - [ ] Use secrets management (Vault, AWS Secrets Manager)

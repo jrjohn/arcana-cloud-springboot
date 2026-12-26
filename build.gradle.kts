@@ -110,6 +110,9 @@ dependencies {
     // Spring Cloud Config (optional - enable with spring.cloud.config.enabled=true)
     implementation(libs.spring.cloud.starter.config)
 
+    // Plugin system (optional - enable with arcana.plugin.enabled=true)
+    implementation(project(":arcana-plugin-runtime"))
+
     // Annotation processing for Jakarta and javax (for gRPC generated code)
     implementation(libs.jakarta.annotation.api)
     implementation(libs.javax.annotation.api)
@@ -127,8 +130,8 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 
     // Plugin testing dependencies
-    testImplementation(project(":arcana-plugin-api"))
-    testImplementation(project(":arcana-plugin-runtime"))
+    // Real config server for SpringCloudConfigTest
+    testImplementation(libs.spring.cloud.config.server)
     testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
     // Real gRPC in-process transport for integration tests (no mock StreamObserver)
     testImplementation("io.grpc:grpc-inprocess:${grpcVersion}")
@@ -177,6 +180,14 @@ tasks.withType<Test> {
         "--add-opens=java.base/sun.security.util=ALL-UNNAMED",
         "--add-opens=java.base/sun.misc=ALL-UNNAMED"
     )
+}
+
+// PluginSystemIntegrationTest runs the sample plugin as it is built
+val auditPluginJar = project(":plugins:arcana-audit-plugin").layout.buildDirectory
+    .file("libs/arcana-audit-plugin-1.0.0.jar")
+tasks.test {
+    dependsOn(":plugins:arcana-audit-plugin:jar")
+    systemProperty("test.audit-plugin", auditPluginJar.get().asFile.path)
 }
 
 tasks.jacocoTestReport {

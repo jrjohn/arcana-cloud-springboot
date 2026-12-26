@@ -1,34 +1,35 @@
 package com.arcana.cloud.controller;
 
 import com.arcana.cloud.dto.response.ApiResponse;
-import com.arcana.cloud.service.PluginFileService;
+import com.arcana.cloud.dto.response.PluginHealthResponse;
+import com.arcana.cloud.dto.response.PluginResponse;
+import com.arcana.cloud.exception.ValidationException;
+import com.arcana.cloud.service.PluginService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.time.Instant;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
 
 /**
- * REST Controller for plugin management.
+ * Management of the plugins of this server process, for administrators.
  *
- * <p>Provides HTTP endpoints for:</p>
- * <ul>
- *   <li>Plugin installation, enabling, disabling, and uninstallation</li>
- *   <li>Plugin listing and status queries</li>
- *   <li>Plugin health checks for Kubernetes/layered deployments</li>
- * </ul>
+ * <p>The endpoints that plugins contribute are not here but under {@code /api/v1/ext/{pluginKey}}.</p>
  */
 @RestController
 @RequestMapping("/api/v1/plugins")
@@ -37,290 +38,88 @@ import java.util.*;
 @RequiredArgsConstructor
 public class PluginController {
 
-    private static final String PLUGIN_NOT_FOUND_MSG = "Plugin not found: ";
+    private final PluginService pluginService;
 
-    private static final Logger log = LoggerFactory.getLogger(PluginController.class);
-
-    @Value("${arcana.plugin.enabled:true}")
-    private boolean pluginSystemEnabled;
-
-    private final PluginFileService pluginFileService;
-
-    // These would be injected from PluginManager in a real implementation
-    // For now, we'll use a simple in-memory tracking
-    private final Map<String, PluginInfo> plugins = new LinkedHashMap<>();
-    private volatile boolean pluginsInitialized = false;
-    private Instant initializationTime;
-
-    /**
-     * Returns list of all installed plugins.
-     */
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "List all plugins")
-    public ResponseEntity<ApiResponse<List<PluginInfo>>> listPlugins() {
-        if (!pluginSystemEnabled) {
-            return ResponseEntity.ok(ApiResponse.success(Collections.emptyList(), "Plugin system is disabled"));
-        }
-
-        List<PluginInfo> pluginList = new ArrayList<>(plugins.values());
-        return ResponseEntity.ok(ApiResponse.success(pluginList, "Plugins retrieved successfully"));
+    public ResponseEntity<ApiResponse<List<PluginResponse>>> listPlugins() {
+        return ResponseEntity.ok(ApiResponse.success(pluginService.list(), "Plugins retrieved successfully"));
     }
 
-    /**
-     * Returns details of a specific plugin.
-     */
     @GetMapping("/{key}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Get plugin details")
-    public ResponseEntity<ApiResponse<PluginInfo>> getPlugin(@PathVariable String key) {
-        PluginInfo plugin = plugins.get(key);
-        if (plugin == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error(PLUGIN_NOT_FOUND_MSG + key));
-        }
-        return ResponseEntity.ok(ApiResponse.success(plugin, "Plugin retrieved successfully"));
+    public ResponseEntity<ApiResponse<PluginResponse>> getPlugin(@PathVariable String key) {
+        return ResponseEntity.ok(ApiResponse.success(pluginService.get(key), "Plugin retrieved successfully"));
     }
 
-    /**
-     * Installs a new plugin from uploaded JAR file.
-     */
     @PostMapping("/install")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Install a plugin")
-    public ResponseEntity<ApiResponse<PluginInfo>> installPlugin(
-            @RequestParam("file") MultipartFile file) {
-
-        if (!pluginSystemEnabled) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(ApiResponse.error("Plugin system is disabled"));
-        }
-
-        if (file.isEmpty()) {
-            return ResponseEntity.badRequest()
-                .body(ApiResponse.error("No file provided"));
-        }
-        return storePlugin(file);
-    }
-
-    private ResponseEntity<ApiResponse<PluginInfo>> storePlugin(MultipartFile file) {
+    @Operation(summary = "Install a trusted plugin JAR without starting it")
+    public ResponseEntity<ApiResponse<PluginResponse>> installPlugin(@RequestParam("file") MultipartFile file)
+            throws IOException {
         String filename = file.getOriginalFilename();
+        if (file.isEmpty()) {
+            throw new ValidationException("No file provided");
+        }
+        if (filename == null || !filename.endsWith(".jar")) {
+            throw new ValidationException("File must be a JAR file");
+        }
         try (InputStream content = file.getInputStream()) {
-            String key = pluginFileService.store(filename, content);
-            registerPlugin(key, filename.replace(".jar", ""), "1.0.0", "INSTALLED");
-            log.info("Plugin installed: {}", key);
             return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(plugins.get(key), "Plugin installed successfully"));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-        } catch (IOException e) {
-            log.error("Failed to install plugin", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.error("Failed to install plugin due to an internal error"));
+                .body(ApiResponse.success(pluginService.install(content), "Plugin installed successfully"));
         }
     }
 
-    /**
-     * Enables a plugin.
-     */
     @PostMapping("/{key}/enable")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Enable a plugin")
-    public ResponseEntity<ApiResponse<PluginInfo>> enablePlugin(@PathVariable String key) {
-        PluginInfo plugin = plugins.get(key);
-        if (plugin == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error(PLUGIN_NOT_FOUND_MSG + key));
-        }
-
-        plugin.setState("ACTIVE");
-        log.info("Plugin enabled: {}", key);
-        return ResponseEntity.ok(ApiResponse.success(plugin, "Plugin enabled successfully"));
+    @Operation(summary = "Start a plugin")
+    public ResponseEntity<ApiResponse<PluginResponse>> enablePlugin(@PathVariable String key) {
+        return ResponseEntity.ok(ApiResponse.success(pluginService.enable(key), "Plugin enabled successfully"));
     }
 
-    /**
-     * Disables a plugin.
-     */
     @PostMapping("/{key}/disable")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Disable a plugin")
-    public ResponseEntity<ApiResponse<PluginInfo>> disablePlugin(@PathVariable String key) {
-        PluginInfo plugin = plugins.get(key);
-        if (plugin == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error(PLUGIN_NOT_FOUND_MSG + key));
-        }
-
-        plugin.setState("RESOLVED");
-        log.info("Plugin disabled: {}", key);
-        return ResponseEntity.ok(ApiResponse.success(plugin, "Plugin disabled successfully"));
+    @Operation(summary = "Stop a plugin")
+    public ResponseEntity<ApiResponse<PluginResponse>> disablePlugin(@PathVariable String key) {
+        return ResponseEntity.ok(ApiResponse.success(pluginService.disable(key), "Plugin disabled successfully"));
     }
 
-    /**
-     * Uninstalls a plugin.
-     */
     @DeleteMapping("/{key}")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Uninstall a plugin")
+    @Operation(summary = "Stop a plugin and delete its file")
     public ResponseEntity<ApiResponse<Void>> uninstallPlugin(@PathVariable String key) {
-        PluginInfo plugin = plugins.remove(key);
-        if (plugin == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error(PLUGIN_NOT_FOUND_MSG + key));
-        }
-
-        log.info("Plugin uninstalled: {}", key);
+        pluginService.uninstall(key);
         return ResponseEntity.ok(ApiResponse.success(null, "Plugin uninstalled successfully"));
     }
 
-    /**
-     * Returns plugin system health status.
-     * Used by Kubernetes HTTP health probes.
-     */
     @GetMapping("/health")
     @Operation(summary = "Plugin system health check")
-    public ResponseEntity<ApiResponse<PluginHealthStatus>> getHealth() {
-        PluginHealthStatus health = new PluginHealthStatus(
-            pluginSystemEnabled,
-            pluginsInitialized,
-            plugins.size(),
-            (int) plugins.values().stream().filter(p -> "ACTIVE".equals(p.getState())).count(),
-            initializationTime
-        );
-
-        if (!pluginSystemEnabled) {
-            return ResponseEntity.ok(ApiResponse.success(health, "Plugin system disabled"));
-        }
-
-        if (!pluginsInitialized) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(ApiResponse.success(health, "Plugin system initializing"));
-        }
-
-        return ResponseEntity.ok(ApiResponse.success(health, "Plugin system healthy"));
+    public ResponseEntity<ApiResponse<PluginHealthResponse>> getHealth() {
+        PluginHealthResponse health = pluginService.health();
+        String message = health.enabled() ? "Plugin system enabled" : "Plugin system disabled";
+        return ResponseEntity.status(statusOf(health)).body(ApiResponse.success(health, message));
     }
 
-    /**
-     * Returns readiness status for Kubernetes readiness probe.
-     */
     @GetMapping("/health/ready")
     @Operation(summary = "Plugin readiness check")
     public ResponseEntity<Map<String, Object>> getReadiness() {
-        Map<String, Object> status = new LinkedHashMap<>();
-        status.put("status", pluginsInitialized ? "UP" : "DOWN");
-        status.put("pluginSystemEnabled", pluginSystemEnabled);
-        status.put("pluginsInitialized", pluginsInitialized);
-        status.put("pluginCount", plugins.size());
-
-        if (pluginsInitialized) {
-            return ResponseEntity.ok(status);
-        } else {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(status);
-        }
+        PluginHealthResponse health = pluginService.health();
+        return ResponseEntity.status(statusOf(health)).body(Map.of(
+            "status", health.ready() ? "UP" : "DOWN",
+            "pluginSystemEnabled", health.enabled(),
+            "pluginsInitialized", health.initialized(),
+            "pluginCount", health.totalPlugins()));
     }
 
-    /**
-     * Returns liveness status for Kubernetes liveness probe.
-     */
     @GetMapping("/health/live")
     @Operation(summary = "Plugin liveness check")
     public ResponseEntity<Map<String, Object>> getLiveness() {
-        Map<String, Object> status = new LinkedHashMap<>();
-        status.put("status", "UP");
-        status.put("pluginSystemEnabled", pluginSystemEnabled);
-        return ResponseEntity.ok(status);
+        return ResponseEntity.ok(Map.of("status", "UP", "pluginSystemEnabled", pluginService.health().enabled()));
     }
 
-    /**
-     * Marks plugins as initialized (called by PluginManager).
-     */
-    public void setPluginsInitialized(boolean initialized) {
-        this.pluginsInitialized = initialized;
-        if (initialized) {
-            this.initializationTime = Instant.now();
-        }
-    }
-
-    /**
-     * Registers a plugin (called by PluginManager).
-     */
-    public void registerPlugin(String key, String name, String version, String state) {
-        plugins.put(key, new PluginInfo(key, name, version, state, Instant.now()));
-    }
-
-    /**
-     * Plugin information DTO.
-     */
-    public static class PluginInfo {
-        private String key;
-        private String name;
-        private String version;
-        private String state;
-        private Instant installedAt;
-        private Map<String, String> metadata;
-
-        public PluginInfo() {}
-
-        public PluginInfo(String key, String name, String version, String state, Instant installedAt) {
-            this.key = key;
-            this.name = name;
-            this.version = version;
-            this.state = state;
-            this.installedAt = installedAt;
-            this.metadata = new HashMap<>();
-        }
-
-        public String getKey() { return key; }
-        public void setKey(String key) { this.key = key; }
-
-        public String getName() { return name; }
-        public void setName(String name) { this.name = name; }
-
-        public String getVersion() { return version; }
-        public void setVersion(String version) { this.version = version; }
-
-        public String getState() { return state; }
-        public void setState(String state) { this.state = state; }
-
-        public Instant getInstalledAt() { return installedAt; }
-        public void setInstalledAt(Instant installedAt) { this.installedAt = installedAt; }
-
-        public Map<String, String> getMetadata() { return metadata; }
-        public void setMetadata(Map<String, String> metadata) { this.metadata = metadata; }
-    }
-
-    /**
-     * Plugin health status DTO.
-     */
-    public static class PluginHealthStatus {
-        private boolean enabled;
-        private boolean initialized;
-        private int totalPlugins;
-        private int activePlugins;
-        private Instant initializationTime;
-
-        public PluginHealthStatus() {}
-
-        public PluginHealthStatus(boolean enabled, boolean initialized, int totalPlugins,
-                                  int activePlugins, Instant initializationTime) {
-            this.enabled = enabled;
-            this.initialized = initialized;
-            this.totalPlugins = totalPlugins;
-            this.activePlugins = activePlugins;
-            this.initializationTime = initializationTime;
-        }
-
-        public boolean isEnabled() { return enabled; }
-        public void setEnabled(boolean enabled) { this.enabled = enabled; }
-
-        public boolean isInitialized() { return initialized; }
-        public void setInitialized(boolean initialized) { this.initialized = initialized; }
-
-        public int getTotalPlugins() { return totalPlugins; }
-        public void setTotalPlugins(int totalPlugins) { this.totalPlugins = totalPlugins; }
-
-        public int getActivePlugins() { return activePlugins; }
-        public void setActivePlugins(int activePlugins) { this.activePlugins = activePlugins; }
-
-        public Instant getInitializationTime() { return initializationTime; }
-        public void setInitializationTime(Instant initializationTime) { this.initializationTime = initializationTime; }
+    private static HttpStatus statusOf(PluginHealthResponse health) {
+        return health.ready() ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE;
     }
 }

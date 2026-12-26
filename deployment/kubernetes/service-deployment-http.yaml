@@ -81,11 +81,10 @@ spec:
             secretKeyRef:
               name: arcana-secrets
               key: internal.service.token
-        # Plugin configuration
+        # Plugins are off. To use them, set this to "true" and list the trusted files in
+        # ARCANA_PLUGIN_SECURITY_ALLOWED_SHA256 (see docs/plugin-development-guide.md)
         - name: ARCANA_PLUGIN_ENABLED
-          value: "true"
-        - name: ARCANA_PLUGIN_DISTRIBUTED_ENABLED
-          value: "true"
+          value: "false"
         resources:
           requests:
             memory: "512Mi"
@@ -111,10 +110,10 @@ spec:
           periodSeconds: 10
           timeoutSeconds: 5
           failureThreshold: 3
-        # Readiness probe - check if plugins and services are ready
+        # Readiness probe
         readinessProbe:
           httpGet:
-            path: /api/v1/plugins/health/ready
+            path: /actuator/health/readiness
             port: 8081
           initialDelaySeconds: 0
           periodSeconds: 5

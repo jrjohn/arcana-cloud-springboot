@@ -39,6 +39,11 @@ dependencies {
     compileOnly("org.slf4j:slf4j-api:2.0.20")
 }
 
+// Spring reads the names of request parameters from the class files
+tasks.withType<JavaCompile> {
+    options.compilerArgs.add("-parameters")
+}
+
 tasks.jar {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
@@ -60,10 +65,10 @@ tasks.jar {
                 "com.arcana.cloud.plugin.event;version=\"[1.0,2.0)\"",
                 "com.arcana.cloud.plugin.lifecycle;version=\"[1.0,2.0)\"",
                 "org.osgi.framework;version=\"[1.8,2.0)\"",
-                "jakarta.persistence;version=\"[3.0,4.0)\"",
+                "javax.sql",
                 "org.slf4j;version=\"[2.0,3.0)\"",
-                "org.springframework.web.bind.annotation;resolution:=optional",
-                "org.springframework.http;resolution:=optional"
+                "org.springframework.web.bind.annotation;version=\"[7.0,8.0)\"",
+                "org.springframework.http;version=\"[7.0,8.0)\""
             ).joinToString(","),
             "Export-Package" to "com.arcana.plugin.audit.api;version=\"1.0.0\""
         )

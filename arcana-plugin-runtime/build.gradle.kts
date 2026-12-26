@@ -38,23 +38,9 @@ dependencies {
 
     // Apache Felix OSGi Framework
     implementation("org.apache.felix:org.apache.felix.framework:8.1.0")
-    implementation("org.apache.felix:org.apache.felix.scr:2.3.0")
-    implementation("org.apache.felix:org.apache.felix.fileinstall:3.7.6")
-    implementation("org.apache.felix:org.apache.felix.configadmin:1.10.0")
 
     // OSGi API
-    implementation("org.osgi:osgi.core:8.0.0")
-    implementation("org.osgi:org.osgi.service.component:1.5.1")
-    implementation("org.osgi:org.osgi.service.component.annotations:1.5.1")
-    implementation("org.osgi:org.osgi.service.event:1.4.1")
-
-    // XML parsing for arcana-plugin.xml
-    implementation("jakarta.xml.bind:jakarta.xml.bind-api:4.0.6")
-    runtimeOnly("org.glassfish.jaxb:jaxb-runtime:4.0.10")
-
-    // Flyway for plugin migrations
-    implementation("org.flywaydb:flyway-core")
-    implementation("org.flywaydb:flyway-mysql")
+    api("org.osgi:osgi.core:8.0.0")
 
     // Utilities
     implementation("org.slf4j:slf4j-api")

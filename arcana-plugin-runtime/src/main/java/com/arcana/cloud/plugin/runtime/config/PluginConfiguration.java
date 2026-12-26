@@ -16,14 +16,14 @@ import java.nio.file.Paths;
 public class PluginConfiguration {
 
     /**
-     * Whether the plugin system is enabled.
+     * Whether the plugin system is enabled. Plugins run in the server process without a sandbox.
      */
-    private boolean enabled = true;
+    private boolean enabled = false;
 
     /**
      * Directory containing plugin bundles.
      */
-    private String pluginsDir = "plugins";
+    private String pluginsDirectory = "plugins";
 
     /**
      * Directory for Felix framework cache.
@@ -36,24 +36,14 @@ public class PluginConfiguration {
     private String platformVersion = "1.0.0";
 
     /**
-     * Whether to auto-install plugins on startup.
+     * Whether to install the files of the plugins directory at startup.
      */
     private boolean autoInstall = true;
 
     /**
-     * Whether to auto-start plugins after installation.
+     * Whether to start the plugins installed at startup.
      */
     private boolean autoStart = true;
-
-    /**
-     * Whether to watch for new plugins.
-     */
-    private boolean hotDeploy = true;
-
-    /**
-     * Hot deploy poll interval in milliseconds.
-     */
-    private long hotDeployPollInterval = 2000;
 
     /**
      * Maximum time to wait for plugin operations.
@@ -68,16 +58,17 @@ public class PluginConfiguration {
         this.enabled = enabled;
     }
 
-    public String getPluginsDir() {
-        return pluginsDir;
+    public String getPluginsDirectory() {
+        return pluginsDirectory;
     }
 
-    public void setPluginsDir(String pluginsDir) {
-        this.pluginsDir = pluginsDir;
+    public void setPluginsDirectory(String pluginsDirectory) {
+        this.pluginsDirectory = pluginsDirectory;
     }
 
-    public Path getPluginsDirectory() {
-        return Paths.get(pluginsDir).toAbsolutePath();
+    /** Returns the plugins directory as an absolute path. */
+    public Path pluginsPath() {
+        return Paths.get(pluginsDirectory).toAbsolutePath();
     }
 
     public String getCacheDir() {
@@ -88,7 +79,8 @@ public class PluginConfiguration {
         this.cacheDir = cacheDir;
     }
 
-    public Path getCacheDirectory() {
+    /** Returns the cache directory as an absolute path. */
+    public Path cachePath() {
         return Paths.get(cacheDir).toAbsolutePath();
     }
 
@@ -116,22 +108,6 @@ public class PluginConfiguration {
         this.autoStart = autoStart;
     }
 
-    public boolean isHotDeploy() {
-        return hotDeploy;
-    }
-
-    public void setHotDeploy(boolean hotDeploy) {
-        this.hotDeploy = hotDeploy;
-    }
-
-    public long getHotDeployPollInterval() {
-        return hotDeployPollInterval;
-    }
-
-    public void setHotDeployPollInterval(long hotDeployPollInterval) {
-        this.hotDeployPollInterval = hotDeployPollInterval;
-    }
-
     public long getOperationTimeout() {
         return operationTimeout;
     }
@@ -144,7 +120,7 @@ public class PluginConfiguration {
      * Ensures required directories exist.
      */
     public void ensureDirectoriesExist() throws IOException {
-        Files.createDirectories(getPluginsDirectory());
-        Files.createDirectories(getCacheDirectory());
+        Files.createDirectories(pluginsPath());
+        Files.createDirectories(cachePath());
     }
 }

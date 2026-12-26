@@ -9,22 +9,16 @@ import java.util.Set;
 /**
  * Configuration for plugin security settings.
  *
- * <p>Controls which Spring beans are accessible to plugins (whitelisting)
- * and enables/disables security features like signature verification.</p>
+ * <p>Controls which plugin files may be loaded and which Spring beans are published to them.</p>
  */
 @Configuration
 @ConfigurationProperties(prefix = "arcana.plugin.security")
 public class PluginSecurityConfig {
 
     /**
-     * Whether plugin security is enabled (default: true).
+     * SHA-256 digests (hex) of plugin files that may be loaded without a signature.
      */
-    private boolean enabled = true;
-
-    /**
-     * Whether to require signed plugins (default: false for dev, true for prod).
-     */
-    private boolean requireSignedPlugins = false;
+    private Set<String> allowedSha256 = new HashSet<>();
 
     /**
      * Path to the trusted certificates for plugin signature verification.
@@ -41,7 +35,7 @@ public class PluginSecurityConfig {
      * By default, only safe types are allowed.
      */
     private Set<String> whitelistedBeanTypes = new HashSet<>(Set.of(
-        // Data access (read-only patterns)
+        // Data access: full access to the application database
         "javax.sql.DataSource",
         // Password encoding (safe utility)
         "org.springframework.security.crypto.password.PasswordEncoder",
@@ -76,31 +70,18 @@ public class PluginSecurityConfig {
     private long maxPluginSizeBytes = 50 * 1024 * 1024;
 
     /**
-     * Maximum time allowed for plugin initialization in seconds.
-     */
-    private int initializationTimeoutSeconds = 30;
-
-    /**
      * Maximum number of plugins that can be installed.
      */
     private int maxPluginCount = 100;
 
     // Getters and Setters
 
-    public boolean isEnabled() {
-        return enabled;
+    public Set<String> getAllowedSha256() {
+        return allowedSha256;
     }
 
-    public void setEnabled(boolean enabled) {
-        this.enabled = enabled;
-    }
-
-    public boolean isRequireSignedPlugins() {
-        return requireSignedPlugins;
-    }
-
-    public void setRequireSignedPlugins(boolean requireSignedPlugins) {
-        this.requireSignedPlugins = requireSignedPlugins;
+    public void setAllowedSha256(Set<String> allowedSha256) {
+        this.allowedSha256 = allowedSha256;
     }
 
     public String getTrustedCertificatesPath() {
@@ -143,14 +124,6 @@ public class PluginSecurityConfig {
         this.maxPluginSizeBytes = maxPluginSizeBytes;
     }
 
-    public int getInitializationTimeoutSeconds() {
-        return initializationTimeoutSeconds;
-    }
-
-    public void setInitializationTimeoutSeconds(int initializationTimeoutSeconds) {
-        this.initializationTimeoutSeconds = initializationTimeoutSeconds;
-    }
-
     public int getMaxPluginCount() {
         return maxPluginCount;
     }
@@ -166,10 +139,6 @@ public class PluginSecurityConfig {
      * @return true if allowed, false otherwise
      */
     public boolean isBeanTypeAllowed(String beanType) {
-        if (!enabled) {
-            return true; // Security disabled, allow all
-        }
-
         // Blacklist takes precedence
         if (blacklistedBeanTypes.contains(beanType)) {
             return false;

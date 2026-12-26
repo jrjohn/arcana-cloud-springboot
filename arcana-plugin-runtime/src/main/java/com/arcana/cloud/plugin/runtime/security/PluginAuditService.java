@@ -8,7 +8,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -25,7 +24,6 @@ public class PluginAuditService {
 
     private final PluginSecurityConfig securityConfig;
     private final List<AuditEntry> auditEntries;
-    private final Map<String, List<AuditEntry>> entriesByPlugin;
 
     // Maximum audit entries to keep in memory
     private static final int MAX_ENTRIES = 10000;
@@ -33,7 +31,6 @@ public class PluginAuditService {
     public PluginAuditService(PluginSecurityConfig securityConfig) {
         this.securityConfig = securityConfig;
         this.auditEntries = new CopyOnWriteArrayList<>();
-        this.entriesByPlugin = new ConcurrentHashMap<>();
     }
 
     /**
@@ -97,12 +94,9 @@ public class PluginAuditService {
         PLUGIN_UNINSTALL,
         PLUGIN_ENABLE,
         PLUGIN_DISABLE,
-        PLUGIN_UPDATE,
-        PLUGIN_SCAN,
         SIGNATURE_VERIFY,
         BEAN_ACCESS_DENIED,
-        BEAN_ACCESS_ALLOWED,
-        SECURITY_VIOLATION
+        BEAN_ACCESS_ALLOWED
     }
 
     /**
@@ -208,30 +202,6 @@ public class PluginAuditService {
     }
 
     /**
-     * Logs a plugin update event.
-     */
-    public void logUpdate(String pluginKey, String oldVersion, String newVersion,
-                          String userId, boolean success, String details) {
-        if (!securityConfig.isAuditEnabled()) {
-            return;
-        }
-
-        AuditEntry entry = AuditEntry.create(
-            AuditAction.PLUGIN_UPDATE,
-            pluginKey,
-            newVersion,
-            userId,
-            success ? AuditStatus.SUCCESS : AuditStatus.FAILURE,
-            details + " (from " + oldVersion + " to " + newVersion + ")"
-        );
-
-        recordEntry(entry);
-
-        auditLog.info("[PLUGIN_UPDATE] plugin={} oldVersion={} newVersion={} user={} status={} details={}",
-            pluginKey, oldVersion, newVersion, userId, success ? "SUCCESS" : "FAILURE", details);
-    }
-
-    /**
      * Logs a signature verification event.
      */
     public void logSignatureVerification(String pluginKey, boolean verified, String signerInfo) {
@@ -287,29 +257,6 @@ public class PluginAuditService {
     }
 
     /**
-     * Logs a security violation.
-     */
-    public void logSecurityViolation(String pluginKey, String violation, String details) {
-        if (!securityConfig.isAuditEnabled()) {
-            return;
-        }
-
-        AuditEntry entry = AuditEntry.create(
-            AuditAction.SECURITY_VIOLATION,
-            pluginKey,
-            null,
-            "system",
-            AuditStatus.DENIED,
-            violation + ": " + details
-        );
-
-        recordEntry(entry);
-
-        auditLog.error("[SECURITY_VIOLATION] plugin={} violation={} details={}",
-            pluginKey, violation, details);
-    }
-
-    /**
      * Records an audit entry.
      */
     private void recordEntry(AuditEntry entry) {
@@ -323,9 +270,6 @@ public class PluginAuditService {
         }
         auditEntries.add(entry);
 
-        // Add to per-plugin index
-        entriesByPlugin.computeIfAbsent(entry.pluginKey(), _ -> new CopyOnWriteArrayList<>())
-            .add(entry);
     }
 
     /**
@@ -347,7 +291,7 @@ public class PluginAuditService {
      * @return list of audit entries for the plugin
      */
     public List<AuditEntry> getEntriesForPlugin(String pluginKey) {
-        return entriesByPlugin.getOrDefault(pluginKey, List.of());
+        return auditEntries.stream().filter(e -> pluginKey.equals(e.pluginKey())).toList();
     }
 
     /**
@@ -394,7 +338,6 @@ public class PluginAuditService {
      */
     public void clearEntries() {
         auditEntries.clear();
-        entriesByPlugin.clear();
     }
 
     /**
