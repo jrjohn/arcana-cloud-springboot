@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.47](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.46...v1.4.47) (2026-12-26)
+
+
+### Bug Fixes
+
+* **security:** require a signing secret at start-up ([#614](https://github.com/jrjohn/arcana-cloud-springboot/issues/614)) ([3b9c8c3](https://github.com/jrjohn/arcana-cloud-springboot/commit/3b9c8c3809af1852c4d7f5861959ba83477a3de1))
+
 ## [1.4.46](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.45...v1.4.46) (2026-12-25)
 
 
