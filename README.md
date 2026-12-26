@@ -412,6 +412,7 @@ For Eclipse IDE users, install the following:
 git clone https://github.com/jrjohn/arcana-cloud-springboot.git
 cd arcana-cloud-springboot
 cp .env.example .env
+# Set JWT_SECRET in .env; it has no default: openssl rand -hex 32
 ```
 
 ### 2. Build the Project
@@ -509,7 +510,7 @@ Key environment variables:
 | `COMMUNICATION_PROTOCOL` | `http` or `grpc` | `grpc` |
 | `DATABASE_URL` | MySQL connection URL | `jdbc:mysql://localhost:3306/arcana_cloud` |
 | `REDIS_HOST` | Redis host | `localhost` |
-| `JWT_SECRET` | JWT signing secret | - |
+| `JWT_SECRET` | JWT signing secret. Required, at least 32 characters; the application does not start without it or with an example value (`openssl rand -hex 32`). With the `dev` profile it is optional: a random secret is used and sessions end at restart | - |
 | `GRPC_CLIENT_TLS_ENABLED` | Enable TLS for gRPC | `false` |
 
 See `application.properties` for full configuration options.

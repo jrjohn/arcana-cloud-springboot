@@ -55,7 +55,7 @@ services:
       SPRING_DATA_REDIS_HOST: redis-java
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_FLYWAY_ENABLED: "true"
-      JWT_SECRET: your-super-secret-jwt-key-change-in-production-must-be-32-chars
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}
     expose:
       - "8092"
     depends_on:
@@ -82,7 +82,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: arcana_pass
       SPRING_DATA_REDIS_HOST: redis-java
       SPRING_DATA_REDIS_PORT: 6379
-      JWT_SECRET: your-super-secret-jwt-key-change-in-production-must-be-32-chars
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}
     expose:
       - "8091"
       - "9090"
@@ -108,7 +108,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: arcana_pass
       SPRING_DATA_REDIS_HOST: redis-java
       SPRING_DATA_REDIS_PORT: 6379
-      JWT_SECRET: your-super-secret-jwt-key-change-in-production-must-be-32-chars
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}
     ports:
       - "8090:8090"
     depends_on:

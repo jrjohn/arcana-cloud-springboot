@@ -44,7 +44,7 @@ communication.protocol=rest
 service.rest.url=http://localhost:8081
 
 # JWT (must match across layers)
-jwt.secret=your-256-bit-secret-key
+jwt.secret=${JWT_SECRET}
 jwt.expiration=3600000
 
 # Redis (for session/cache)
@@ -70,7 +70,7 @@ communication.protocol=rest
 repository.rest.url=http://localhost:8082
 
 # JWT (for validation)
-jwt.secret=your-256-bit-secret-key
+jwt.secret=${JWT_SECRET}
 
 # Redis
 spring.data.redis.host=localhost

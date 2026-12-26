@@ -5,6 +5,8 @@ set -e
 
 echo "Starting Arcana Cloud in Monolithic Mode..."
 
+: "${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}"
+
 # Set environment variables
 export SPRING_PROFILES_ACTIVE=monolithic
 export DEPLOYMENT_MODE=monolithic
