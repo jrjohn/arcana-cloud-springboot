@@ -23,7 +23,7 @@ class JwtTokenProviderTest {
 
         // Set properties via reflection
         ReflectionTestUtils.setField(tokenProvider, "jwtSecret",
-            "test-secret-key-for-testing-only-must-be-32-chars");
+            "unit-test-signing-value-0123456789");
         ReflectionTestUtils.setField(tokenProvider, "accessTokenExpiration", 3600000L);
         ReflectionTestUtils.setField(tokenProvider, "refreshTokenExpiration", 86400000L);
 

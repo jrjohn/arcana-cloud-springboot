@@ -85,7 +85,7 @@ circuit-breaker.failure-rate-threshold=50
 circuit-breaker.wait-duration-in-open-state-ms=30000
 
 # JWT
-jwt.secret=your-256-bit-secret-key
+jwt.secret=${JWT_SECRET}
 jwt.expiration=3600000
 
 # Redis
@@ -114,7 +114,7 @@ repository.grpc.url=localhost:9092
 circuit-breaker.failure-rate-threshold=50
 
 # JWT
-jwt.secret=your-256-bit-secret-key
+jwt.secret=${JWT_SECRET}
 
 # Redis
 spring.data.redis.host=localhost

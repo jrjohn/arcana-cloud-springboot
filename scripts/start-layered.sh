@@ -19,7 +19,10 @@ esac
 
 # Build and start all services
 echo "Building and starting services..."
-docker-compose up --build -d
+# .env at the repository root holds JWT_SECRET (see .env.example)
+ENV_FILE=()
+if [ -f ../../.env ]; then ENV_FILE=(--env-file ../../.env); fi
+docker-compose ${ENV_FILE[@]+"${ENV_FILE[@]}"} up --build -d
 
 echo "Services started successfully!"
 echo ""
@@ -41,6 +44,5 @@ else
     echo "API Documentation: http://localhost:8080/swagger-ui.html"
 fi
 echo ""
-echo "Run these in deployment/layered:"
-echo "To view logs: docker-compose -f ${COMPOSE_FILE} logs -f"
-echo "To stop: docker-compose -f ${COMPOSE_FILE} down"
+echo "To view logs: docker compose -p layered logs -f"
+echo "To stop: docker compose -p layered down"

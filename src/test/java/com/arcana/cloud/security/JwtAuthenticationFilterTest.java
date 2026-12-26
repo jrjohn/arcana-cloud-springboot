@@ -44,7 +44,7 @@ class JwtAuthenticationFilterTest {
 
         realTokenProvider = new JwtTokenProvider();
         ReflectionTestUtils.setField(realTokenProvider, "jwtSecret",
-            "test-secret-key-for-testing-only-must-be-32-chars");
+            "unit-test-signing-value-0123456789");
         ReflectionTestUtils.setField(realTokenProvider, "accessTokenExpiration", 3600000L);
         ReflectionTestUtils.setField(realTokenProvider, "refreshTokenExpiration", 86400000L);
 

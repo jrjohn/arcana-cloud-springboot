@@ -7,6 +7,7 @@ import io.jsonwebtoken.MalformedJwtException;
 import io.jsonwebtoken.UnsupportedJwtException;
 import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SignatureException;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -27,6 +28,15 @@ public class JwtTokenProvider {
 
     @Value("${jwt.refresh.expiration:2592000000}")
     private Long refreshTokenExpiration;
+
+    @Value("${jwt.generate-secret-if-missing:false}")
+    private boolean generateSecretIfMissing;
+
+    /** Stops the start-up if the configured secret must not sign tokens. */
+    @PostConstruct
+    void checkSecret() {
+        jwtSecret = JwtSecretPolicy.resolve(jwtSecret, generateSecretIfMissing);
+    }
 
     private SecretKey getSigningKey() {
         byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);

@@ -137,7 +137,7 @@ metadata:
   namespace: arcana
 type: Opaque
 stringData:
-  JWT_SECRET: "your-256-bit-secret-key-change-in-production"
+  JWT_SECRET: "${JWT_SECRET}"  # required, >= 32 characters: openssl rand -hex 32
   MYSQL_PASSWORD: "arcana_pass"
   MYSQL_ROOT_PASSWORD: "root_pass"
 ```
@@ -622,7 +622,7 @@ kubectl apply -f k8s/namespace.yaml
 
 # Apply configurations
 kubectl apply -f k8s/configmap.yaml
-kubectl apply -f k8s/secrets.yaml
+JWT_SECRET=$(openssl rand -hex 32) envsubst < k8s/secrets.yaml | kubectl apply -f -
 
 # Deploy infrastructure
 kubectl apply -f k8s/mysql.yaml

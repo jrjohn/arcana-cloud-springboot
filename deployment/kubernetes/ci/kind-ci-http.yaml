@@ -195,7 +195,10 @@ spec:
         - name: SPRING_FLYWAY_ENABLED
           value: "true"
         - name: JWT_SECRET
-          value: "ci-test-secret-key-32-chars-long-ok"
+          valueFrom:
+            secretKeyRef:
+              name: arcana-ci-internal
+              key: jwt.secret
         - name: INTERNAL_SERVICE_TOKEN
           valueFrom:
             secretKeyRef:
@@ -306,7 +309,10 @@ spec:
         - name: SPRING_FLYWAY_ENABLED
           value: "false"
         - name: JWT_SECRET
-          value: "ci-test-secret-key-32-chars-long-ok"
+          valueFrom:
+            secretKeyRef:
+              name: arcana-ci-internal
+              key: jwt.secret
         - name: INTERNAL_SERVICE_TOKEN
           valueFrom:
             secretKeyRef:
