@@ -9,7 +9,10 @@ cd "$(dirname "$0")/../deployment/monolithic"
 
 # Build and start all services
 echo "Building and starting services..."
-docker-compose up --build -d
+# .env at the repository root holds JWT_SECRET (see .env.example)
+ENV_FILE=()
+if [ -f ../../.env ]; then ENV_FILE=(--env-file ../../.env); fi
+docker-compose ${ENV_FILE[@]+"${ENV_FILE[@]}"} up --build -d
 
 echo "Services started successfully!"
 echo ""

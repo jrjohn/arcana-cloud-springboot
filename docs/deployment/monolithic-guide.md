@@ -36,8 +36,8 @@ spring.datasource.password=your_secure_password
 spring.data.redis.host=localhost
 spring.data.redis.port=6379
 
-# JWT (generate a secure 256-bit key)
-jwt.secret=your-256-bit-secret-key-must-be-at-least-32-characters
+# JWT (required, at least 32 characters: openssl rand -hex 32)
+jwt.secret=${JWT_SECRET}
 jwt.expiration=3600000
 jwt.refresh.expiration=2592000000
 ```
@@ -49,7 +49,7 @@ export SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/arcana_cloud
 export SPRING_DATASOURCE_USERNAME=arcana
 export SPRING_DATASOURCE_PASSWORD=your_secure_password
 export SPRING_DATA_REDIS_HOST=localhost
-export JWT_SECRET=your-256-bit-secret-key
+export JWT_SECRET=$(openssl rand -hex 32)
 ```
 
 ## Build
@@ -292,7 +292,7 @@ spring.datasource.hikari.idle-timeout=600000
 
 ## Security Checklist
 
-- [ ] Change default JWT secret
+- [ ] Set `JWT_SECRET` (there is no default)
 - [ ] Use HTTPS in production
 - [ ] Configure CORS appropriately
 - [ ] Enable plugin signature verification

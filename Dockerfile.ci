@@ -25,6 +25,9 @@ COPY config config
 COPY arcana-web arcana-web
 
 RUN gradle build -x test --no-daemon
+# Unit tests check the shipped compose files, manifests and .env.example
+COPY deployment deployment
+COPY .env.example ./
 
 FROM eclipse-temurin:27_35-jre
 # Install wget for container healthchecks (ubuntu/debian-based image)
