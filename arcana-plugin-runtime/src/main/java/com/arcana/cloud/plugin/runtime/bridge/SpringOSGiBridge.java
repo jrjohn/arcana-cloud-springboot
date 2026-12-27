@@ -9,9 +9,9 @@ import org.osgi.util.tracker.ServiceTracker;
 import org.osgi.util.tracker.ServiceTrackerCustomizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.context.ApplicationContext;
+import org.springframework.util.ClassUtils;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>This is essential for plugins (OSGi bundles) to access platform
  * services (Spring beans) and vice versa.</p>
  */
-public class SpringOSGiBridge implements InitializingBean, DisposableBean {
+public class SpringOSGiBridge {
 
     private static final Logger log = LoggerFactory.getLogger(SpringOSGiBridge.class);
 
@@ -37,67 +37,47 @@ public class SpringOSGiBridge implements InitializingBean, DisposableBean {
     private final BundleContext bundleContext;
     private final Map<String, ServiceRegistration<?>> exportedServices;
     private final Map<Class<?>, ServiceTracker<?, ?>> serviceTrackers;
-    private PluginSecurityConfig securityConfig;
-    private PluginAuditService auditService;
+    private final PluginSecurityConfig securityConfig;
+    private final PluginAuditService auditService;
 
     /**
      * Creates a new Spring-OSGi bridge.
      *
      * @param applicationContext the Spring application context
-     * @param bundleContext the OSGi bundle context
+     * @param bundleContext      the OSGi system bundle context
+     * @param securityConfig     decides which bean types plugins may see
+     * @param auditService       records each decision
      */
-    public SpringOSGiBridge(ApplicationContext applicationContext, BundleContext bundleContext) {
+    public SpringOSGiBridge(ApplicationContext applicationContext, BundleContext bundleContext,
+                            PluginSecurityConfig securityConfig, PluginAuditService auditService) {
         this.applicationContext = applicationContext;
         this.bundleContext = bundleContext;
+        this.securityConfig = securityConfig;
+        this.auditService = auditService;
         this.exportedServices = new ConcurrentHashMap<>();
         this.serviceTrackers = new ConcurrentHashMap<>();
-
-        // Try to get security config and audit service from context
-        try {
-            this.securityConfig = applicationContext.getBean(PluginSecurityConfig.class);
-        } catch (Exception e) {
-            log.debug("PluginSecurityConfig not available, security checks disabled");
-            this.securityConfig = null;
-        }
-        try {
-            this.auditService = applicationContext.getBean(PluginAuditService.class);
-        } catch (Exception e) {
-            log.debug("PluginAuditService not available, audit logging disabled");
-            this.auditService = null;
-        }
     }
 
-    @Override
-    public void afterPropertiesSet() throws Exception {
-        log.info("Initializing Spring-OSGi bridge");
-        exportPlatformServices();
-    }
-
-    @Override
-    public void destroy() throws Exception {
-        log.info("Shutting down Spring-OSGi bridge");
-
-        // Unregister exported services
+    /**
+     * Withdraws everything the bridge has published.
+     */
+    public void destroy() {
         for (ServiceRegistration<?> registration : exportedServices.values()) {
             try {
                 registration.unregister();
-            } catch (Exception e) {
-                log.warn("Error unregistering service", e);
+            } catch (IllegalStateException e) {
+                log.debug("Service was already unregistered", e);
             }
         }
         exportedServices.clear();
-
-        // Close service trackers
-        for (ServiceTracker<?, ?> tracker : serviceTrackers.values()) {
-            tracker.close();
-        }
+        serviceTrackers.values().forEach(ServiceTracker::close);
         serviceTrackers.clear();
     }
 
     /**
      * Exports platform services to OSGi.
      */
-    private void exportPlatformServices() {
+    public void exportPlatformServices() {
         // Export beans annotated with @ExportToOSGi or specific service interfaces
         // This list can be configured externally
         exportBeansByType(javax.sql.DataSource.class);
@@ -156,16 +136,16 @@ public class SpringOSGiBridge implements InitializingBean, DisposableBean {
      * @param bean the bean instance
      */
     public void exportBean(String beanName, Object bean) {
-        Class<?>[] interfaces = bean.getClass().getInterfaces();
-        if (interfaces.length > 0) {
-            String[] interfaceNames = new String[interfaces.length];
-            for (int i = 0; i < interfaces.length; i++) {
-                interfaceNames[i] = interfaces[i].getName();
-            }
-            exportService(beanName, interfaceNames, bean);
-        } else {
-            exportService(beanName, new String[]{bean.getClass().getName()}, bean);
+        ExportToOSGi export = applicationContext.findAnnotationOnBean(beanName, ExportToOSGi.class);
+        Class<?>[] types = export == null ? new Class<?>[0] : export.serviceInterface();
+        Class<?> beanClass = AopUtils.getTargetClass(bean);
+        if (types.length == 0) {
+            types = ClassUtils.getAllInterfacesForClass(beanClass);
         }
+        if (types.length == 0) {
+            types = new Class<?>[] {beanClass};
+        }
+        exportService(beanName, Arrays.stream(types).map(Class::getName).toArray(String[]::new), bean);
     }
 
     /**
@@ -193,16 +173,11 @@ public class SpringOSGiBridge implements InitializingBean, DisposableBean {
             return;
         }
 
-        // Security check: validate bean type is whitelisted
-        if (securityConfig != null && securityConfig.isEnabled()) {
-            for (String interfaceName : interfaces) {
-                if (!securityConfig.isBeanTypeAllowed(interfaceName)) {
-                    log.warn("Bean type '{}' is not whitelisted for plugin access, skipping export", interfaceName);
-                    if (auditService != null) {
-                        auditService.logBeanAccess("system", interfaceName, false);
-                    }
-                    return;
-                }
+        for (String interfaceName : interfaces) {
+            if (!securityConfig.isBeanTypeAllowed(interfaceName)) {
+                log.warn("Bean type '{}' is not whitelisted for plugin access, skipping export", interfaceName);
+                auditService.logBeanAccess("system", interfaceName, false);
+                return;
             }
         }
 
@@ -216,11 +191,8 @@ public class SpringOSGiBridge implements InitializingBean, DisposableBean {
         exportedServices.put(name, registration);
         log.info("Exported Spring bean '{}' to OSGi as {}", name, Arrays.toString(interfaces));
 
-        // Audit successful export
-        if (auditService != null) {
-            for (String interfaceName : interfaces) {
-                auditService.logBeanAccess("system", interfaceName, true);
-            }
+        for (String interfaceName : interfaces) {
+            auditService.logBeanAccess("system", interfaceName, true);
         }
     }
 

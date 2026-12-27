@@ -2,6 +2,7 @@ package com.arcana.cloud.plugin.runtime.osgi;
 
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.BundleException;
+import org.osgi.framework.FrameworkEvent;
 import org.osgi.framework.launch.Framework;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -89,15 +90,9 @@ public class FelixFrameworkFactory {
             "sun.*,com.sun.*,javax.crypto.*,javax.net.*,javax.security.*");
 
         // Felix-specific configuration
-        config.put("felix.auto.deploy.dir", pluginsDir.toString());
-        config.put("felix.auto.deploy.action", "install,start");
         config.put("felix.log.level", "2"); // 1=error, 2=warning, 3=info, 4=debug
-
-        // File install configuration (for hot deployment)
-        config.put("felix.fileinstall.dir", pluginsDir.toString());
-        config.put("felix.fileinstall.poll", "2000");
-        config.put("felix.fileinstall.start.level", "4");
-        config.put("felix.fileinstall.noInitialDelay", "true");
+        // Bundle URLs work without it, and it would replace the URL handlers of the whole JVM
+        config.put("felix.service.urlhandlers", "false");
 
         // Platform version property
         config.put("arcana.platform.version", platformVersion);
@@ -119,6 +114,7 @@ public class FelixFrameworkFactory {
             "com.arcana.cloud.plugin.lifecycle;version=\"1.0.0\"",
             "com.arcana.cloud.plugin.event;version=\"1.0.0\"",
             "com.arcana.cloud.plugin.web;version=\"1.0.0\"",
+            "com.arcana.cloud.plugin.version;version=\"1.0.0\"",
 
             // Platform entity packages (read-only access)
             "com.arcana.cloud.entity;version=\"1.0.0\"",
@@ -134,33 +130,37 @@ public class FelixFrameworkFactory {
             "jakarta.annotation;version=\"2.1.1\"",
 
             // Spring packages (limited access)
-            "org.springframework.stereotype;version=\"6.1.0\"",
-            "org.springframework.beans.factory.annotation;version=\"6.1.0\"",
-            "org.springframework.web.bind.annotation;version=\"6.1.0\"",
-            "org.springframework.http;version=\"6.1.0\"",
-            "org.springframework.scheduling.annotation;version=\"6.1.0\"",
+            "org.springframework.stereotype;version=\"7.0.0\"",
+            "org.springframework.beans.factory.annotation;version=\"7.0.0\"",
+            "org.springframework.web.bind.annotation;version=\"7.0.0\"",
+            "org.springframework.http;version=\"7.0.0\"",
+            "org.springframework.scheduling.annotation;version=\"7.0.0\"",
 
             // Logging
-            "org.slf4j;version=\"2.0.0\"",
-
-            // Common utilities
-            "lombok;version=\"1.18.30\""
+            "org.slf4j;version=\"2.0.0\""
         );
     }
 
     /**
      * Stops the framework.
      */
-    public void stop() {
-        if (framework != null) {
-            try {
-                log.info("Stopping Apache Felix OSGi framework...");
-                framework.stop();
-                framework.waitForStop(30000); // Wait up to 30 seconds
+    public void stop(long timeoutMillis) {
+        if (framework == null) {
+            return;
+        }
+        try {
+            log.info("Stopping Apache Felix OSGi framework...");
+            framework.stop();
+            FrameworkEvent event = framework.waitForStop(timeoutMillis);
+            if (event.getType() == FrameworkEvent.WAIT_TIMEDOUT) {
+                log.warn("Plugins did not stop within {} ms", timeoutMillis);
+            } else {
                 log.info("Apache Felix OSGi framework stopped");
-            } catch (BundleException | InterruptedException e) {
-                log.error("Error stopping Felix framework", e);
             }
+        } catch (BundleException e) {
+            log.error("Error stopping Felix framework", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

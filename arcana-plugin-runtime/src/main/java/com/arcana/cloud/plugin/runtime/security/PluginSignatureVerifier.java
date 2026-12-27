@@ -9,300 +9,190 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.CodeSigner;
-import java.security.cert.Certificate;
+import java.security.DigestInputStream;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
- * Verifies digital signatures of plugin JAR files.
+ * Decides whether a plugin file may be loaded.
  *
- * <p>Ensures that plugins are signed by trusted certificates before
- * allowing installation. This prevents malicious code injection.</p>
+ * <p>Plugins run inside the server process without a sandbox, so a file is accepted only if its SHA-256 digest
+ * is listed in {@code arcana.plugin.security.allowed-sha256}, or if every entry is signed by a certificate from
+ * {@code arcana.plugin.security.trusted-certificates-path}. With neither configured, nothing is accepted.</p>
  */
 @Component
 public class PluginSignatureVerifier {
 
     private static final Logger log = LoggerFactory.getLogger(PluginSignatureVerifier.class);
 
-    private final PluginSecurityConfig securityConfig;
-    private final Set<X509Certificate> trustedCertificates;
+    /** The files that carry the signature itself; everything else in the JAR must be signed. */
+    private static final Pattern SIGNATURE_FILE =
+        Pattern.compile("META-INF/(MANIFEST\\.MF|[^/]+\\.(SF|RSA|DSA|EC))", Pattern.CASE_INSENSITIVE);
+
+    private final Set<String> allowedDigests = new HashSet<>();
+    private final Set<X509Certificate> trustedCertificates = new HashSet<>();
 
     public PluginSignatureVerifier(PluginSecurityConfig securityConfig) {
-        this.securityConfig = securityConfig;
-        this.trustedCertificates = new HashSet<>();
-        loadTrustedCertificates();
+        securityConfig.getAllowedSha256().forEach(digest ->
+            allowedDigests.add(digest.trim().toLowerCase(Locale.ROOT)));
+        loadTrustedCertificates(securityConfig.getTrustedCertificatesPath());
     }
 
     /**
-     * Loads trusted certificates from the configured path.
-     */
-    private void loadTrustedCertificates() {
-        String certPath = securityConfig.getTrustedCertificatesPath();
-        if (certPath == null || certPath.isEmpty()) {
-            log.info("No trusted certificates path configured. Plugin signature verification will use JVM trust store.");
-            return;
-        }
-
-        try {
-            Path path = Path.of(certPath);
-            if (Files.isDirectory(path)) {
-                // Load all .crt/.pem/.cer files from directory
-                Files.list(path)
-                    .filter(p -> {
-                        String name = p.getFileName().toString().toLowerCase();
-                        return name.endsWith(".crt") || name.endsWith(".pem") || name.endsWith(".cer");
-                    })
-                    .forEach(this::loadCertificate);
-            } else if (Files.exists(path)) {
-                loadCertificate(path);
-            }
-            log.info("Loaded {} trusted certificates for plugin verification", trustedCertificates.size());
-        } catch (IOException e) {
-            log.error("Failed to load trusted certificates from: {}", certPath, e);
-        }
-    }
-
-    private void loadCertificate(Path certPath) {
-        try (InputStream is = Files.newInputStream(certPath)) {
-            CertificateFactory cf = CertificateFactory.getInstance("X.509");
-            X509Certificate cert = (X509Certificate) cf.generateCertificate(is);
-            trustedCertificates.add(cert);
-            log.debug("Loaded trusted certificate: {}", cert.getSubjectX500Principal().getName());
-        } catch (Exception e) {
-            log.warn("Failed to load certificate from {}: {}", certPath, e.getMessage());
-        }
-    }
-
-    /**
-     * Verification result containing details about the signature check.
-     */
-    public record VerificationResult(
-        boolean verified,
-        String message,
-        String signerInfo,
-        String certificateSubject,
-        Date signedAt
-    ) {
-        public static VerificationResult success(String signerInfo, String subject, Date signedAt) {
-            return new VerificationResult(true, "Plugin signature verified successfully",
-                signerInfo, subject, signedAt);
-        }
-
-        public static VerificationResult failure(String message) {
-            return new VerificationResult(false, message, null, null, null);
-        }
-
-        public static VerificationResult skipped(String message) {
-            return new VerificationResult(true, message, null, null, null);
-        }
-    }
-
-    /**
-     * Verifies the digital signature of a plugin JAR file.
+     * The decision about one file.
      *
-     * @param jarPath the path to the JAR file
-     * @return verification result
+     * @param verified whether the file may be loaded
+     * @param message  how it was trusted, or why it was refused
      */
-    public VerificationResult verifySignature(Path jarPath) {
-        if (!securityConfig.isEnabled()) {
-            return VerificationResult.skipped("Plugin security is disabled");
-        }
+    public record VerificationResult(boolean verified, String message) {
+    }
 
-        if (!securityConfig.isRequireSignedPlugins()) {
-            log.debug("Plugin signature verification is optional, skipping for: {}", jarPath.getFileName());
-            return VerificationResult.skipped("Signed plugins not required");
-        }
+    /**
+     * Returns whether any digest or certificate is configured. If not, every plugin is refused.
+     */
+    public boolean canTrustAnything() {
+        return !allowedDigests.isEmpty() || !trustedCertificates.isEmpty();
+    }
 
-        log.info("Verifying signature of plugin: {}", jarPath.getFileName());
-
-        try (JarFile jarFile = new JarFile(jarPath.toFile(), true)) {
-            // Get manifest to check for signature
-            if (jarFile.getManifest() == null) {
-                return VerificationResult.failure("Plugin JAR has no manifest");
+    /**
+     * Checks a plugin file. The caller must load exactly the bytes that were checked.
+     *
+     * @param jar the plugin file
+     * @return the decision
+     */
+    public VerificationResult verify(Path jar) {
+        try {
+            String digest = sha256(jar);
+            if (allowedDigests.contains(digest)) {
+                return new VerificationResult(true, "SHA-256 " + digest + " is on the allow list");
             }
+            return verifySignature(jar, digest);
+        } catch (SecurityException e) {
+            return new VerificationResult(false, "Signature does not match the content: " + e.getMessage());
+        } catch (IOException e) {
+            return new VerificationResult(false, "Not a readable JAR file: " + e.getMessage());
+        }
+    }
 
-            // Read all entries to trigger signature verification
-            Enumeration<JarEntry> entries = jarFile.entries();
-            Set<CodeSigner> allSigners = new HashSet<>();
-            boolean hasSignedEntries = false;
-
-            while (entries.hasMoreElements()) {
-                JarEntry entry = entries.nextElement();
-
-                // Skip directories and signature files
-                if (entry.isDirectory() ||
-                    entry.getName().startsWith("META-INF/") &&
-                    (entry.getName().endsWith(".SF") ||
-                     entry.getName().endsWith(".RSA") ||
-                     entry.getName().endsWith(".DSA") ||
-                     entry.getName().endsWith(".EC"))) {
+    private VerificationResult verifySignature(Path jar, String digest) throws IOException {
+        Set<String> names = new HashSet<>();
+        X509Certificate signer = null;
+        try (JarFile file = new JarFile(jar.toFile(), true)) {
+            List<JarEntry> entries = file.stream().toList();
+            for (JarEntry entry : entries) {
+                if (!names.add(entry.getName())) {
+                    return new VerificationResult(false, "Duplicate entry " + entry.getName());
+                }
+                if (entry.isDirectory() || SIGNATURE_FILE.matcher(entry.getName()).matches()) {
                     continue;
                 }
-
-                // Read entry to trigger signature verification
-                try (InputStream is = jarFile.getInputStream(entry)) {
-                    byte[] buffer = new byte[8192];
-                    while (is.read(buffer) != -1) {
-                        // Just read to verify
-                    }
-                }
-
-                // Collect signers
-                CodeSigner[] signers = entry.getCodeSigners();
-                if (signers != null && signers.length > 0) {
-                    hasSignedEntries = true;
-                    allSigners.addAll(Arrays.asList(signers));
+                readFully(file, entry);
+                signer = trustedSigner(entry.getCodeSigners());
+                if (signer == null) {
+                    return new VerificationResult(false, "SHA-256 " + digest + " is not on the allow list and "
+                        + entry.getName() + " is not signed by a trusted certificate");
                 }
             }
+        }
+        return signer == null
+            ? new VerificationResult(false, "The JAR file has no content")
+            : new VerificationResult(true, "Signed by " + signer.getSubjectX500Principal().getName());
+    }
 
-            if (!hasSignedEntries || allSigners.isEmpty()) {
-                return VerificationResult.failure("Plugin JAR is not signed");
-            }
-
-            // Verify at least one signer is trusted
-            for (CodeSigner signer : allSigners) {
-                Certificate[] certs = signer.getSignerCertPath().getCertificates().toArray(new Certificate[0]);
-                if (certs.length > 0 && certs[0] instanceof X509Certificate signerCert) {
-                    if (isTrusted(signerCert)) {
-                        String subject = signerCert.getSubjectX500Principal().getName();
-                        Date signedAt = signer.getTimestamp() != null ?
-                            signer.getTimestamp().getTimestamp() : null;
-
-                        log.info("Plugin {} signed by trusted certificate: {}",
-                            jarPath.getFileName(), subject);
-
-                        return VerificationResult.success(
-                            signerCert.getSerialNumber().toString(),
-                            subject,
-                            signedAt
-                        );
-                    }
-                }
-            }
-
-            return VerificationResult.failure("Plugin is signed but signer is not trusted");
-
-        } catch (SecurityException e) {
-            log.error("Plugin signature verification failed: {}", e.getMessage());
-            return VerificationResult.failure("Signature verification failed: " + e.getMessage());
-        } catch (IOException e) {
-            log.error("Failed to read plugin JAR for verification: {}", e.getMessage());
-            return VerificationResult.failure("Failed to read JAR: " + e.getMessage());
+    /** Signers of an entry are only known, and a changed entry only detected, after reading all of it. */
+    private static void readFully(JarFile file, JarEntry entry) throws IOException {
+        try (InputStream content = file.getInputStream(entry)) {
+            content.transferTo(java.io.OutputStream.nullOutputStream());
         }
     }
 
-    /**
-     * Checks if a certificate is trusted.
-     */
-    private boolean isTrusted(X509Certificate cert) {
-        // Check against explicitly trusted certificates
-        if (trustedCertificates.contains(cert)) {
-            return true;
+    private X509Certificate trustedSigner(CodeSigner[] signers) {
+        if (signers == null) {
+            return null;
         }
-
-        // Check if any trusted certificate issued this one
-        for (X509Certificate trustedCert : trustedCertificates) {
-            try {
-                cert.verify(trustedCert.getPublicKey());
-                return true; // Verified by trusted issuer
-            } catch (Exception e) {
-                // Not issued by this trusted cert, continue
+        for (CodeSigner signer : signers) {
+            if (signer.getSignerCertPath().getCertificates().getFirst() instanceof X509Certificate certificate
+                    && isTrusted(certificate)) {
+                return certificate;
             }
         }
-
-        // If no explicit trusted certs, allow JVM default trust store
-        if (trustedCertificates.isEmpty()) {
-            try {
-                cert.checkValidity(); // At least ensure not expired
-                return true;
-            } catch (Exception e) {
-                return false;
-            }
-        }
-
-        return false;
+        return null;
     }
 
-    /**
-     * Validates plugin JAR before installation.
-     *
-     * @param jarPath the JAR file path
-     * @return validation errors (empty if valid)
-     */
-    public List<String> validatePlugin(Path jarPath) {
-        List<String> errors = new ArrayList<>();
-
-        // Check file exists
-        if (!Files.exists(jarPath)) {
-            errors.add("Plugin file does not exist: " + jarPath);
-            return errors;
-        }
-
-        // Check file size
+    private boolean isTrusted(X509Certificate certificate) {
         try {
-            long size = Files.size(jarPath);
-            if (size > securityConfig.getMaxPluginSizeBytes()) {
-                errors.add(String.format("Plugin exceeds maximum size: %d bytes (max: %d)",
-                    size, securityConfig.getMaxPluginSizeBytes()));
-            }
-        } catch (IOException e) {
-            errors.add("Failed to check file size: " + e.getMessage());
+            certificate.checkValidity();
+        } catch (GeneralSecurityException e) {
+            return false;
         }
-
-        // Verify signature if required
-        VerificationResult sigResult = verifySignature(jarPath);
-        if (!sigResult.verified()) {
-            errors.add("Signature verification failed: " + sigResult.message());
-        }
-
-        // Check for dangerous content
-        errors.addAll(scanForDangerousContent(jarPath));
-
-        return errors;
+        return trustedCertificates.contains(certificate)
+            || trustedCertificates.stream().anyMatch(authority -> issued(authority, certificate));
     }
 
-    /**
-     * Scans JAR for potentially dangerous content.
-     */
-    private List<String> scanForDangerousContent(Path jarPath) {
-        List<String> warnings = new ArrayList<>();
-
-        try (JarFile jarFile = new JarFile(jarPath.toFile())) {
-            Enumeration<JarEntry> entries = jarFile.entries();
-
-            while (entries.hasMoreElements()) {
-                JarEntry entry = entries.nextElement();
-                String name = entry.getName();
-
-                // Check for native libraries
-                if (name.endsWith(".dll") || name.endsWith(".so") || name.endsWith(".dylib")) {
-                    warnings.add("Plugin contains native library: " + name);
-                }
-
-                // Check for suspicious class names
-                if (name.endsWith(".class")) {
-                    String className = name.replace('/', '.').replace(".class", "");
-                    if (className.contains("Runtime") ||
-                        className.contains("ProcessBuilder") ||
-                        className.contains("ClassLoader") && !className.contains("OSGi")) {
-                        log.warn("Plugin contains potentially dangerous class: {}", className);
-                    }
-                }
-            }
-        } catch (IOException e) {
-            warnings.add("Failed to scan JAR content: " + e.getMessage());
+    /** Only a certificate marked as a CA can vouch for another one. */
+    private static boolean issued(X509Certificate authority, X509Certificate certificate) {
+        if (authority.getBasicConstraints() < 0
+                || !authority.getSubjectX500Principal().equals(certificate.getIssuerX500Principal())) {
+            return false;
         }
-
-        return warnings;
+        try {
+            authority.checkValidity();
+            certificate.verify(authority.getPublicKey());
+            return true;
+        } catch (GeneralSecurityException e) {
+            return false;
+        }
     }
 
-    /**
-     * Returns the number of trusted certificates loaded.
-     */
-    public int getTrustedCertificateCount() {
-        return trustedCertificates.size();
+    private static String sha256(Path file) throws IOException {
+        try (DigestInputStream in = new DigestInputStream(
+                Files.newInputStream(file), MessageDigest.getInstance("SHA-256"))) {
+            in.transferTo(java.io.OutputStream.nullOutputStream());
+            return HexFormat.of().formatHex(in.getMessageDigest().digest());
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+    }
+
+    private void loadTrustedCertificates(String location) {
+        if (location == null || location.isBlank() || !Files.exists(Path.of(location))) {
+            return;
+        }
+        for (Path file : certificateFiles(Path.of(location))) {
+            try (InputStream content = Files.newInputStream(file)) {
+                trustedCertificates.add((X509Certificate)
+                    CertificateFactory.getInstance("X.509").generateCertificate(content));
+            } catch (IOException | GeneralSecurityException e) {
+                log.error("Ignoring unreadable plugin certificate {}", file, e);
+            }
+        }
+        log.info("Loaded {} trusted plugin certificates", trustedCertificates.size());
+    }
+
+    private static List<Path> certificateFiles(Path location) {
+        if (!Files.isDirectory(location)) {
+            return List.of(location);
+        }
+        try (Stream<Path> files = Files.list(location)) {
+            return new ArrayList<>(files
+                .filter(file -> file.getFileName().toString().toLowerCase(Locale.ROOT)
+                    .matches(".*\\.(crt|pem|cer)"))
+                .toList());
+        } catch (IOException e) {
+            log.error("Cannot read the plugin certificate directory {}", location, e);
+            return List.of();
+        }
     }
 }

@@ -4,7 +4,7 @@ import com.arcana.cloud.controller.PluginController;
 import com.arcana.cloud.scheduler.controller.JobController;
 import com.arcana.cloud.scheduler.service.JobHistoryService;
 import com.arcana.cloud.scheduler.service.JobManagementService;
-import com.arcana.cloud.service.PluginFileService;
+import com.arcana.cloud.service.PluginService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,7 +45,7 @@ class AdminOnlyEndpointsTest {
     }
 
     @MockitoBean
-    private PluginFileService pluginFileService;
+    private PluginService pluginService;
     @MockitoBean
     private JobManagementService jobManagementService;
     @MockitoBean
@@ -60,14 +60,15 @@ class AdminOnlyEndpointsTest {
     @Test
     @WithMockUser(roles = "USER")
     void aNormalUserIsRefused() {
+        assertThrows(AccessDeniedException.class, () -> plugins.listPlugins());
+        assertThrows(AccessDeniedException.class, () -> plugins.getPlugin("a"));
         assertThrows(AccessDeniedException.class, () -> plugins.installPlugin(jar));
         assertThrows(AccessDeniedException.class, () -> plugins.enablePlugin("a"));
         assertThrows(AccessDeniedException.class, () -> plugins.disablePlugin("a"));
         assertThrows(AccessDeniedException.class, () -> plugins.uninstallPlugin("a"));
         assertThrows(AccessDeniedException.class, () -> jobs.shutdownScheduler(true));
         assertThrows(AccessDeniedException.class, () -> jobs.deleteJob("g", "n"));
-        verifyNoInteractions(pluginFileService, jobManagementService);
-        assertDoesNotThrow(() -> plugins.listPlugins());
+        verifyNoInteractions(pluginService, jobManagementService);
     }
 
     @Test

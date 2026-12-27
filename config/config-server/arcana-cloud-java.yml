@@ -1,11 +1,6 @@
 # Arcana Cloud - Base Configuration
 # This file is loaded by Spring Cloud Config Server
 
-# Application
-spring:
-  application:
-    name: arcana-cloud-java
-
 # Deployment Configuration
 deployment:
   mode: monolithic
@@ -44,17 +39,16 @@ spring:
       users-ttl-minutes: 5
       tokens-ttl-minutes: 60
 
+# gRPC
+  grpc:
+    server:
+      port: 9090
+
 # JWT (should be loaded from secrets in production)
 jwt:
   expiration: 3600000
   refresh:
     expiration: 2592000000
-
-# gRPC
-spring:
-  grpc:
-    server:
-      port: 9090
 
 service:
   grpc:
@@ -82,8 +76,6 @@ circuit-breaker:
 arcana:
   plugin:
     security:
-      enabled: true
-      require-signed-plugins: false
       audit-enabled: true
       trusted-certificates-path: config/plugin-certs
 

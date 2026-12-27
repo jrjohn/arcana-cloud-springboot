@@ -10,11 +10,12 @@ import java.lang.annotation.Target;
  * Extension point for adding REST API endpoints.
  *
  * <p>Classes annotated with @RestEndpointExtension are registered as REST controllers
- * and their endpoints are made available under the specified path prefix.</p>
+ * and their endpoints are made available under
+ * {@code /api/v1/ext/{pluginKey}} followed by {@link #path()}. They always need a login.</p>
  *
  * <p>Example usage:</p>
  * <pre>{@code
- * @RestEndpointExtension(key = "my-api", path = "/api/v1/plugins/myapi")
+ * @RestEndpointExtension(key = "my-api", path = "/myapi")
  * public class MyApiController {
  *
  *     @GetMapping("/hello")
@@ -28,16 +29,6 @@ import java.lang.annotation.Target;
  *         return ResponseEntity.ok(result);
  *     }
  * }
- * }</pre>
- *
- * <p>In arcana-plugin.xml:</p>
- * <pre>{@code
- * <rest-extension key="my-api"
- *                 path="/api/v1/plugins/myapi"
- *                 class="com.example.MyApiController">
- *     <description>My API endpoints</description>
- *     <requires-permission>USER</requires-permission>
- * </rest-extension>
  * }</pre>
  */
 @Target(ElementType.TYPE)
@@ -55,7 +46,7 @@ public @interface RestEndpointExtension {
 
     /**
      * The base path for all endpoints in this controller.
-     * Should start with /api/v1/plugins/
+     * It is added to /api/v1/ext/{pluginKey}; may be empty.
      *
      * @return the base path
      */
@@ -69,8 +60,8 @@ public @interface RestEndpointExtension {
     String description() default "";
 
     /**
-     * Required permission to access these endpoints.
-     * Empty means public access.
+     * Required permission to access these endpoints: a role such as {@code ADMIN} or an authority.
+     * Empty means any signed-in user.
      *
      * @return the required permission
      */

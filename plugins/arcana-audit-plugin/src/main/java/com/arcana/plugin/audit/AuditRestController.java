@@ -18,12 +18,11 @@ import java.util.Map;
  */
 @RestEndpointExtension(
     key = "audit-rest",
-    path = "/api/v1/plugins/audit",
+    path = "",
     description = "Audit log REST API endpoints",
     requiresPermission = "ADMIN"
 )
 @RestController
-@RequestMapping("/api/v1/plugins/audit")
 public class AuditRestController {
 
     private final AuditService auditService;

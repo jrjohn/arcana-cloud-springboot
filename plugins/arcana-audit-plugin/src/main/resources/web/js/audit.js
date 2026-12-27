@@ -9,7 +9,7 @@
     // Audit Plugin namespace
     window.ArcanaAudit = window.ArcanaAudit || {};
 
-    const API_BASE = '/api/v1/plugins/audit';
+    const API_BASE = '/api/v1/ext/com.arcana.plugin.audit';
 
     /**
      * Fetches recent audit entries.

@@ -144,7 +144,7 @@ public class ClusterPluginSynchronizer {
         // Uninstall locally if installed
         if (pluginManager.isPluginInstalled(pluginKey)) {
             try {
-                pluginManager.uninstallPlugin(pluginKey);
+                pluginManager.uninstallPlugin(pluginKey, "cluster");
                 log.info("Plugin {} uninstalled locally after cluster event", pluginKey);
             } catch (Exception e) {
                 log.error("Failed to uninstall plugin {} locally", pluginKey, e);
@@ -158,7 +158,7 @@ public class ClusterPluginSynchronizer {
         // Enable locally if installed but not enabled
         if (pluginManager.isPluginInstalled(pluginKey) && !pluginManager.isPluginEnabled(pluginKey)) {
             try {
-                pluginManager.enablePlugin(pluginKey);
+                pluginManager.enablePlugin(pluginKey, "cluster");
                 log.info("Plugin {} enabled locally after cluster event", pluginKey);
             } catch (Exception e) {
                 log.error("Failed to enable plugin {} locally", pluginKey, e);
@@ -172,7 +172,7 @@ public class ClusterPluginSynchronizer {
         // Disable locally if enabled
         if (pluginManager.isPluginEnabled(pluginKey)) {
             try {
-                pluginManager.disablePlugin(pluginKey);
+                pluginManager.disablePlugin(pluginKey, "cluster");
                 log.info("Plugin {} disabled locally after cluster event", pluginKey);
             } catch (Exception e) {
                 log.error("Failed to disable plugin {} locally", pluginKey, e);
@@ -212,12 +212,12 @@ public class ClusterPluginSynchronizer {
             }
 
             // Install locally
-            pluginManager.installPlugin(pluginPath);
+            pluginManager.installPlugin(pluginPath, "cluster");
 
             // Get expected state from cluster
             PluginRegistryEntry entry = distributedRegistry.getPlugin(pluginKey);
             if (entry != null && entry.getState() == PluginState.ACTIVE) {
-                pluginManager.enablePlugin(pluginKey);
+                pluginManager.enablePlugin(pluginKey, "cluster");
             }
 
             log.info("Plugin {} synchronized from cluster", pluginKey);
@@ -255,9 +255,9 @@ public class ClusterPluginSynchronizer {
                 // Follow cluster state
                 try {
                     if (clusterState == PluginState.ACTIVE && localState != PluginState.ACTIVE) {
-                        pluginManager.enablePlugin(pluginKey);
+                        pluginManager.enablePlugin(pluginKey, "cluster");
                     } else if (clusterState != PluginState.ACTIVE && localState == PluginState.ACTIVE) {
-                        pluginManager.disablePlugin(pluginKey);
+                        pluginManager.disablePlugin(pluginKey, "cluster");
                     }
                 } catch (Exception e) {
                     log.error("Failed to sync plugin {} state", pluginKey, e);

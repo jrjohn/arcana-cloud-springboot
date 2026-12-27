@@ -1,371 +1,97 @@
 package com.arcana.cloud.controller;
 
-import com.arcana.cloud.config.TestSecurityConfig;
-import com.arcana.cloud.security.JwtAuthenticationFilter;
+import com.arcana.cloud.dto.response.PluginHealthResponse;
+import com.arcana.cloud.dto.response.PluginResponse;
+import com.arcana.cloud.exception.GlobalExceptionHandler;
+import com.arcana.cloud.plugin.runtime.PluginException;
+import com.arcana.cloud.plugin.runtime.PluginException.Reason;
+import com.arcana.cloud.service.PluginService;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import java.time.Instant;
+import java.util.List;
 
-/**
- * Unit tests for PluginController.
- */
-@SpringBootTest
-@AutoConfigureMockMvc(addFilters = false)
-@ActiveProfiles("test")
-@WithMockUser(roles = "ADMIN")
-@Import(TestSecurityConfig.class)
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 class PluginControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    private static final PluginResponse PLUGIN =
+        new PluginResponse("a", "Plugin A", "1.2.3", "ACTIVE", Instant.parse("2026-01-01T00:00:00Z"));
 
-    @Autowired
-    private PluginController pluginController;
-
-    @MockitoBean
-    private JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final PluginService service = mock(PluginService.class);
+    private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        // Reset controller state
-        pluginController.setPluginsInitialized(false);
+        mvc = MockMvcBuilders.standaloneSetup(new PluginController(service))
+            .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
-    @Nested
-    @DisplayName("List Plugins Tests")
-    class ListPluginsTests {
-
-        @Test
-        @DisplayName("Should list all plugins")
-        void shouldListAllPlugins() throws Exception {
-            // Given - register a plugin
-            pluginController.registerPlugin("test.plugin", "Test Plugin", "1.0.0", "INSTALLED");
-
-            // When/Then
-            mockMvc.perform(get("/api/v1/plugins"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data").isArray())
-                .andExpect(jsonPath("$.data[?(@.key == 'test.plugin')]").exists());
-        }
-
-        @Test
-        @DisplayName("Should return empty list when no plugins")
-        void shouldReturnEmptyListWhenNoPlugins() throws Exception {
-            mockMvc.perform(get("/api/v1/plugins"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data").isArray());
-        }
+    @Test
+    void listsAndShowsPlugins() throws Exception {
+        when(service.list()).thenReturn(List.of(PLUGIN));
+        when(service.get("a")).thenReturn(PLUGIN);
+        mvc.perform(get("/api/v1/plugins")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[0].key").value("a"));
+        mvc.perform(get("/api/v1/plugins/a")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.version").value("1.2.3"))
+            .andExpect(jsonPath("$.data.state").value("ACTIVE"));
     }
 
-    @Nested
-    @DisplayName("Get Plugin Tests")
-    class GetPluginTests {
-
-        @Test
-        @DisplayName("Should get single plugin")
-        void shouldGetSinglePlugin() throws Exception {
-            // Given
-            pluginController.registerPlugin("test.plugin", "Test Plugin", "1.0.0", "ACTIVE");
-
-            // When/Then
-            mockMvc.perform(get("/api/v1/plugins/test.plugin"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.key").value("test.plugin"))
-                .andExpect(jsonPath("$.data.name").value("Test Plugin"))
-                .andExpect(jsonPath("$.data.version").value("1.0.0"))
-                .andExpect(jsonPath("$.data.state").value("ACTIVE"));
-        }
-
-        @Test
-        @DisplayName("Should return 404 for non-existent plugin")
-        void shouldReturn404ForNonExistentPlugin() throws Exception {
-            mockMvc.perform(get("/api/v1/plugins/non.existent"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.success").value(false));
-        }
+    @Test
+    void installsStartsStopsAndRemoves() throws Exception {
+        when(service.install(any())).thenReturn(PLUGIN);
+        when(service.enable("a")).thenReturn(PLUGIN);
+        when(service.disable("a")).thenReturn(PLUGIN);
+        mvc.perform(multipart("/api/v1/plugins/install")
+            .file(new MockMultipartFile("file", "a.jar", null, new byte[] {1}))).andExpect(status().isCreated());
+        mvc.perform(post("/api/v1/plugins/a/enable")).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/plugins/a/disable")).andExpect(status().isOk());
+        mvc.perform(delete("/api/v1/plugins/a")).andExpect(status().isOk());
+        verify(service).uninstall("a");
     }
 
-    @Nested
-    @DisplayName("Install Plugin Tests")
-    class InstallPluginTests {
-
-        @Test
-        @DisplayName("Should install plugin from JAR file")
-        void shouldInstallPluginFromJarFile() throws Exception {
-            // Given
-            MockMultipartFile pluginFile = new MockMultipartFile(
-                "file",
-                "test-plugin-1.0.0.jar",
-                MediaType.APPLICATION_OCTET_STREAM_VALUE,
-                "fake jar content".getBytes()
-            );
-
-            // When/Then
-            mockMvc.perform(multipart("/api/v1/plugins/install")
-                    .file(pluginFile))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.key").value("test-plugin"));
-        }
-
-        @Test
-        @DisplayName("Should reject non-JAR file")
-        void shouldRejectNonJarFile() throws Exception {
-            // Given
-            MockMultipartFile nonJarFile = new MockMultipartFile(
-                "file",
-                "test-plugin.txt",
-                MediaType.TEXT_PLAIN_VALUE,
-                "not a jar".getBytes()
-            );
-
-            // When/Then
-            mockMvc.perform(multipart("/api/v1/plugins/install")
-                    .file(nonJarFile))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.message").value("File must be a JAR file"));
-        }
-
-        @Test
-        @DisplayName("Should reject empty file")
-        void shouldRejectEmptyFile() throws Exception {
-            // Given
-            MockMultipartFile emptyFile = new MockMultipartFile(
-                "file",
-                "test-plugin.jar",
-                MediaType.APPLICATION_OCTET_STREAM_VALUE,
-                new byte[0]
-            );
-
-            // When/Then
-            mockMvc.perform(multipart("/api/v1/plugins/install")
-                    .file(emptyFile))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.message").value("No file provided"));
-        }
+    @ParameterizedTest
+    @CsvSource({"a.txt,x,File must be a JAR file", "a.jar,'',No file provided"})
+    void refusesAnUploadThatIsNoJar(String name, String content, String message) throws Exception {
+        mvc.perform(multipart("/api/v1/plugins/install")
+                .file(new MockMultipartFile("file", name, null, content.getBytes())))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(message));
+        verify(service, never()).install(any());
     }
 
-    @Nested
-    @DisplayName("Enable Plugin Tests")
-    class EnablePluginTests {
-
-        @Test
-        @DisplayName("Should enable plugin")
-        void shouldEnablePlugin() throws Exception {
-            // Given
-            pluginController.registerPlugin("test.plugin", "Test Plugin", "1.0.0", "INSTALLED");
-
-            // When/Then
-            mockMvc.perform(post("/api/v1/plugins/test.plugin/enable"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.state").value("ACTIVE"));
-        }
-
-        @Test
-        @DisplayName("Should return 404 when enabling non-existent plugin")
-        void shouldReturn404WhenEnablingNonExistentPlugin() throws Exception {
-            mockMvc.perform(post("/api/v1/plugins/non.existent/enable"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.success").value(false));
-        }
+    @ParameterizedTest
+    @CsvSource({"UNAVAILABLE,503", "NOT_FOUND,404", "ALREADY_INSTALLED,409", "REJECTED,422", "FAILED,500"})
+    void answersWithTheReasonOfAFailure(Reason reason, int expected) throws Exception {
+        when(service.enable("a")).thenThrow(new PluginException(reason, "the reason"));
+        mvc.perform(post("/api/v1/plugins/a/enable")).andExpect(status().is(expected))
+            .andExpect(jsonPath("$.message").value("the reason"));
     }
 
-    @Nested
-    @DisplayName("Disable Plugin Tests")
-    class DisablePluginTests {
-
-        @Test
-        @DisplayName("Should disable plugin")
-        void shouldDisablePlugin() throws Exception {
-            // Given
-            pluginController.registerPlugin("test.plugin", "Test Plugin", "1.0.0", "ACTIVE");
-
-            // When/Then
-            mockMvc.perform(post("/api/v1/plugins/test.plugin/disable"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.state").value("RESOLVED"));
-        }
-
-        @Test
-        @DisplayName("Should return 404 when disabling non-existent plugin")
-        void shouldReturn404WhenDisablingNonExistentPlugin() throws Exception {
-            mockMvc.perform(post("/api/v1/plugins/non.existent/disable"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.success").value(false));
-        }
-    }
-
-    @Nested
-    @DisplayName("Uninstall Plugin Tests")
-    class UninstallPluginTests {
-
-        @Test
-        @DisplayName("Should uninstall plugin")
-        void shouldUninstallPlugin() throws Exception {
-            // Given
-            pluginController.registerPlugin("test.plugin", "Test Plugin", "1.0.0", "INSTALLED");
-
-            // When/Then
-            mockMvc.perform(delete("/api/v1/plugins/test.plugin"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true));
-
-            // Verify plugin is removed
-            mockMvc.perform(get("/api/v1/plugins/test.plugin"))
-                .andExpect(status().isNotFound());
-        }
-
-        @Test
-        @DisplayName("Should return 404 when uninstalling non-existent plugin")
-        void shouldReturn404WhenUninstallingNonExistentPlugin() throws Exception {
-            mockMvc.perform(delete("/api/v1/plugins/non.existent"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.success").value(false));
-        }
-    }
-
-    @Nested
-    @DisplayName("Health Check Tests")
-    class HealthCheckTests {
-
-        @Test
-        @DisplayName("Should return health status")
-        void shouldReturnHealthStatus() throws Exception {
-            // Given - initialize the plugin system
-            pluginController.setPluginsInitialized(true);
-
-            // When/Then
-            mockMvc.perform(get("/api/v1/plugins/health"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.enabled").exists())
-                .andExpect(jsonPath("$.data.initialized").exists())
-                .andExpect(jsonPath("$.data.totalPlugins").exists())
-                .andExpect(jsonPath("$.data.activePlugins").exists());
-        }
-
-        @Test
-        @DisplayName("Should return 503 when not initialized")
-        void shouldReturn503WhenNotInitialized() throws Exception {
-            mockMvc.perform(get("/api/v1/plugins/health"))
-                .andExpect(status().is5xxServerError());
-        }
-
-        @Test
-        @DisplayName("Should return healthy status when initialized")
-        void shouldReturnHealthyStatusWhenInitialized() throws Exception {
-            // Given
-            pluginController.setPluginsInitialized(true);
-
-            // When/Then
-            mockMvc.perform(get("/api/v1/plugins/health"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.initialized").value(true));
-        }
-    }
-
-    @Nested
-    @DisplayName("Readiness Check Tests")
-    class ReadinessCheckTests {
-
-        @Test
-        @DisplayName("Should return UP when initialized")
-        void shouldReturnUpWhenInitialized() throws Exception {
-            // Given
-            pluginController.setPluginsInitialized(true);
-
-            // When/Then
-            mockMvc.perform(get("/api/v1/plugins/health/ready"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.pluginsInitialized").value(true));
-        }
-
-        @Test
-        @DisplayName("Should return DOWN when not initialized")
-        void shouldReturnDownWhenNotInitialized() throws Exception {
-            mockMvc.perform(get("/api/v1/plugins/health/ready"))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.status").value("DOWN"))
-                .andExpect(jsonPath("$.pluginsInitialized").value(false));
-        }
-    }
-
-    @Nested
-    @DisplayName("Liveness Check Tests")
-    class LivenessCheckTests {
-
-        @Test
-        @DisplayName("Should always return UP for liveness")
-        void shouldAlwaysReturnUpForLiveness() throws Exception {
-            mockMvc.perform(get("/api/v1/plugins/health/live"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UP"));
-        }
-    }
-
-    @Nested
-    @DisplayName("Plugin Workflow Tests")
-    class PluginWorkflowTests {
-
-        @Test
-        @DisplayName("Should complete full plugin lifecycle")
-        void shouldCompleteFullPluginLifecycle() throws Exception {
-            // 1. Install plugin
-            MockMultipartFile pluginFile = new MockMultipartFile(
-                "file",
-                "lifecycle-plugin-1.0.0.jar",
-                MediaType.APPLICATION_OCTET_STREAM_VALUE,
-                "fake jar content".getBytes()
-            );
-
-            mockMvc.perform(multipart("/api/v1/plugins/install")
-                    .file(pluginFile))
-                .andExpect(status().isCreated());
-
-            // 2. Enable plugin
-            mockMvc.perform(post("/api/v1/plugins/lifecycle-plugin/enable"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.state").value("ACTIVE"));
-
-            // 3. Verify plugin is active
-            mockMvc.perform(get("/api/v1/plugins/lifecycle-plugin"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.state").value("ACTIVE"));
-
-            // 4. Disable plugin
-            mockMvc.perform(post("/api/v1/plugins/lifecycle-plugin/disable"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.state").value("RESOLVED"));
-
-            // 5. Uninstall plugin
-            mockMvc.perform(delete("/api/v1/plugins/lifecycle-plugin"))
-                .andExpect(status().isOk());
-
-            // 6. Verify plugin is gone
-            mockMvc.perform(get("/api/v1/plugins/lifecycle-plugin"))
-                .andExpect(status().isNotFound());
-        }
+    @ParameterizedTest
+    @CsvSource({"false,false,200,UP", "true,true,200,UP", "true,false,503,DOWN"})
+    void reportsReadiness(boolean enabled, boolean running, int expected, String state) throws Exception {
+        when(service.health()).thenReturn(new PluginHealthResponse(enabled, running, 0, 0, 0, null));
+        mvc.perform(get("/api/v1/plugins/health")).andExpect(status().is(expected))
+            .andExpect(jsonPath("$.data.enabled").value(enabled));
+        mvc.perform(get("/api/v1/plugins/health/ready")).andExpect(status().is(expected))
+            .andExpect(jsonPath("$.status").value(state));
+        mvc.perform(get("/api/v1/plugins/health/live")).andExpect(status().isOk());
     }
 }
