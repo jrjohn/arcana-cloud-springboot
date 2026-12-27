@@ -3,6 +3,12 @@
   "extends": ["github>jrjohn/renovate-config"],
   "packageRules": [
     {
+      "description": "@angular-devkit/build-angular 22 has the peer dependency typescript >=6.0 <6.1; with 7.x `npm install` fails with ERESOLVE. Raise this together with Angular.",
+      "matchPackageNames": ["typescript"],
+      "matchFileNames": ["arcana-web/angular-app/package.json"],
+      "allowedVersions": "<6.1"
+    },
+    {
       "description": "Builder stage in Dockerfile.ci is pinned to JDK 25 to match the Gradle toolchain (build.gradle.kts languageVersion=25); bumping it to 26 breaks `gradle build` (no JDK 25 toolchain, download not configured). Only the JRE runtime tracks newer majors. Remove this rule when the Gradle toolchain moves off 25.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["eclipse-temurin"],
