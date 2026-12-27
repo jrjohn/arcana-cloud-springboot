@@ -6,8 +6,8 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
-    "build:ssr": "ng build",
-    "serve:ssr": "node dist/server/server.mjs",
+    "build:ssr": "ng build && ng run arcana-cloud-angular:server",
+    "serve:ssr": "node dist/server/main.js",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:ci": "ng test --no-watch --no-progress --browsers=ChromeHeadless",
@@ -42,6 +42,6 @@
     "karma-coverage": "2.2.1",
     "karma-jasmine": "5.1.0",
     "karma-jasmine-html-reporter": "2.3.0",
-    "typescript": "6.0.3"
+    "typescript": "7.0.2"
   }
 }

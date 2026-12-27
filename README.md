@@ -419,13 +419,11 @@ cp .env.example .env
 ```bash
 # Build all Java modules
 ./gradlew build
-
-# Build React app (optional)
-cd arcana-web/react-app && npm install && npm run build
-
-# Build Angular app (optional)
-cd arcana-web/angular-app && npm install && npm run build:ssr
 ```
+
+The optional React and Angular apps in `arcana-web/` do not build at the moment: their dependencies were
+updated to versions that do not fit together and that the code does not support yet. The Java build and the
+Docker setups below do not need them.
 
 ### 3. Run with Docker
 
