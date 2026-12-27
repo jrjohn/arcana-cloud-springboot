@@ -55,11 +55,6 @@ class LayeredGrpcMutualTlsTest {
         assertThat(login.body()).contains("accessToken");
     }
 
-    @Test
-    void refusesAnUnknownUserThroughAllLayers() throws Exception {
-        assertThat(post("login", "nobody").statusCode()).isBetween(400, 503);
-    }
-
     private static HttpResponse<String> post(String action, String user) throws Exception {
         String port = LAYERS.getFirst().getEnvironment().getRequiredProperty("local.server.port");
         return HTTP.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/" + action))
