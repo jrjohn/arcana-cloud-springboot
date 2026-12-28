@@ -87,7 +87,7 @@ pipeline {
         stage("Unit Tests") {
             steps {
                 sh '''
-                    trap 'docker rm -fv springboot-app-test-${BUILD_NUMBER} >/dev/null 2>&1 || true' EXIT
+                    trap 'docker rm -fv springboot-app-test-${BUILD_NUMBER} >/dev/null 2>&1 || true; docker compose -f docker-compose.test.yml down -v --remove-orphans -t 1 || true' EXIT
                     trap 'exit 143' TERM INT HUP
                     docker rm -fv springboot-app-test-${BUILD_NUMBER} 2>/dev/null || true
                     docker compose -f docker-compose.test.yml run --build --name springboot-app-test-${BUILD_NUMBER} test
@@ -108,11 +108,12 @@ pipeline {
                 sh '''
                     export CI_JWT_SECRET="$(openssl rand -hex 32)"
                     export INTERNAL_SERVICE_TOKEN="$(openssl rand -hex 32)"
-                    docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true
-                    docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true
+                    # `down` needs it too: without an image compose rejects the file and removes nothing
+                    export SPRINGBOOT_IMAGE="${IMAGE_TAG}:build-${BUILD_NUMBER}"
+                    docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml down -v --remove-orphans || true
+                    docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml down -v --remove-orphans || true
                     docker rm -f arcana-ci-mysql-http arcana-ci-redis-http arcana-ci-service-http arcana-ci-controller-http arcana-ci-mysql-grpc arcana-ci-redis-grpc arcana-ci-repository-grpc arcana-ci-service-grpc arcana-ci-controller-grpc 2>/dev/null || true
-                    SPRINGBOOT_IMAGE="${IMAGE_TAG}:build-${BUILD_NUMBER}" \
-                        docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml up -d
+                    docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml up -d
                     JENKINS_ID=$(hostname)
                     docker network connect arcana-ci-http-net $JENKINS_ID 2>/dev/null || true
                     bash scripts/integration-smoke-test.sh http://arcana-ci-controller-http:8090 http 180
@@ -138,7 +139,12 @@ pipeline {
             post {
                 always {
                     dir('deployment/layered') {
-                        sh 'CI_JWT_SECRET=unused INTERNAL_SERVICE_TOKEN=unused docker compose -p arcana-ci-http -f docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true'
+                        sh '''
+                            # A failed smoke test leaves Jenkins on this network, and then it cannot be removed
+                            docker network disconnect arcana-ci-http-net "$(hostname)" 2>/dev/null || true
+                            SPRINGBOOT_IMAGE=unused CI_JWT_SECRET=unused INTERNAL_SERVICE_TOKEN=unused \
+                                docker compose -p arcana-ci-http -f docker-compose-ci-http.yml down -v --remove-orphans || true
+                        '''
                     }
                 }
             }
@@ -152,11 +158,12 @@ pipeline {
                 sh '''
                     export CI_JWT_SECRET="$(openssl rand -hex 32)"
                     export INTERNAL_SERVICE_TOKEN="$(openssl rand -hex 32)"
-                    docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true
-                    docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true
+                    # `down` needs it too: without an image compose rejects the file and removes nothing
+                    export SPRINGBOOT_IMAGE="${IMAGE_TAG}:build-${BUILD_NUMBER}"
+                    docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml down -v --remove-orphans || true
+                    docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml down -v --remove-orphans || true
                     docker rm -f arcana-ci-mysql-http arcana-ci-redis-http arcana-ci-service-http arcana-ci-controller-http arcana-ci-mysql-grpc arcana-ci-redis-grpc arcana-ci-repository-grpc arcana-ci-service-grpc arcana-ci-controller-grpc 2>/dev/null || true
-                    SPRINGBOOT_IMAGE="${IMAGE_TAG}:build-${BUILD_NUMBER}" \
-                        docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml up -d
+                    docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml up -d
                     JENKINS_ID=$(hostname)
                     docker network connect arcana-ci-grpc-net $JENKINS_ID 2>/dev/null || true
                     bash scripts/integration-smoke-test.sh http://arcana-ci-controller-grpc:8090 grpc 270
@@ -166,7 +173,12 @@ pipeline {
             post {
                 always {
                     dir('deployment/layered') {
-                        sh 'CI_JWT_SECRET=unused INTERNAL_SERVICE_TOKEN=unused docker compose -p arcana-ci-grpc -f docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true'
+                        sh '''
+                            # A failed smoke test leaves Jenkins on this network, and then it cannot be removed
+                            docker network disconnect arcana-ci-grpc-net "$(hostname)" 2>/dev/null || true
+                            SPRINGBOOT_IMAGE=unused CI_JWT_SECRET=unused INTERNAL_SERVICE_TOKEN=unused \
+                                docker compose -p arcana-ci-grpc -f docker-compose-ci-grpc.yml down -v --remove-orphans || true
+                        '''
                     }
                 }
             }
