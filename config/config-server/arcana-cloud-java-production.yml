@@ -52,11 +52,13 @@ jwt:
   refresh:
     expiration: 604800000  # 7 days
 
-# gRPC with TLS
+# gRPC with TLS. Applies to every gRPC client; the service and repository layers must then serve TLS
+# (spring.grpc.server.ssl.bundle, see docs/deployment/layered-grpc-guide.md), or calls to them fail.
 grpc:
   client:
     tls:
       enabled: true
+      trust-cert-path: ${GRPC_CLIENT_TLS_TRUST_CERT_PATH:}
     keepalive:
       time: 30
       timeout: 10

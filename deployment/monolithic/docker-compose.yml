@@ -39,7 +39,7 @@ services:
   app:
     build:
       context: ../..
-      dockerfile: deployment/monolithic/Dockerfile
+      dockerfile: Dockerfile
     container_name: arcana-app
     environment:
       SPRING_PROFILES_ACTIVE: monolithic

@@ -201,10 +201,10 @@ Status as of 2026-12-25. Every item below is checked by arch-qube rule `readme-c
 - OAuth2 + JWT authentication
 - Role-Based Access with `@PreAuthorize`
 - Token Refresh
-- TLS/mTLS gRPC
+- TLS/mTLS gRPC between all layers, off by default (see [gRPC with TLS](#grpc-with-tls))
 
 **Resilience**
-- Resilience4j Circuit Breaker on the layered gRPC clients, with configurable thresholds (`circuit-breaker.*`)
+- Resilience4j Circuit Breaker on the gRPC clients of the controller layer, with configurable thresholds (`circuit-breaker.*`)
 
 **Configuration**
 - Spring Cloud Config client (optional, disabled by default): values are loaded from a config server at start-up, and the server starts with its own values if the config server cannot be reached. `POST /actuator/refresh` (admin only, not exposed by default) applies changed `cors.*` values without a restart; every other setting needs a restart.
@@ -228,8 +228,7 @@ flowchart TB
     end
 
     subgraph LayeredHTTP["2. Layered + HTTP"]
-        LH_C[Controller<br/>:8080] -->|HTTP| LH_S[Service<br/>:8081]
-        LH_S -->|HTTP| LH_R[Repository<br/>:8082]
+        LH_C[Controller<br/>:8090] -->|HTTP| LH_S[Service + Repository<br/>:8091]
     end
 
     subgraph LayeredGRPC["3. Layered + gRPC"]
@@ -242,7 +241,7 @@ flowchart TB
     end
 
     subgraph K8sGRPC["5. K8s + gRPC"]
-        KG_C[Controller Pods] -->|gRPC + TLS| KG_S[Service Pods]
+        KG_C[Controller Pods] -->|gRPC, TLS optional| KG_S[Service Pods]
     end
 
     style Monolithic fill:#d1fae5
@@ -257,10 +256,10 @@ flowchart TB
 | Mode | Protocol | Use Case |
 |------|----------|----------|
 | **Monolithic** | N/A | Development, small deployments |
-| **Layered + HTTP** | HTTP REST | Simple multi-tier |
+| **Layered + HTTP** | HTTP REST | Simple two-tier (controller, service with database access) |
 | **Layered + gRPC** | gRPC | High-performance multi-tier |
 | **K8s + HTTP** | HTTP REST | Cloud-native, HTTP only |
-| **K8s + gRPC** | gRPC + TLS | Production, maximum performance |
+| **K8s + gRPC** | gRPC (TLS off in the supplied manifests) | Production, maximum performance |
 
 Each server process loads its own plugins directory. In the layered and K8s modes, install a plugin on every process that has to run it, and restart or manage each one separately.
 
@@ -420,21 +419,21 @@ cp .env.example .env
 ```bash
 # Build all Java modules
 ./gradlew build
-
-# Build React app (optional)
-cd arcana-web/react-app && npm install && npm run build
-
-# Build Angular app (optional)
-cd arcana-web/angular-app && npm install && npm run build:ssr
 ```
 
+The optional React and Angular apps in `arcana-web/` do not build at the moment: their dependencies were
+updated to versions that do not fit together and that the code does not support yet. The Java build and the
+Docker setups below do not need them.
+
 ### 3. Run with Docker
+
+The images contain the JAR built in step 2.
 
 ```bash
 # Monolithic mode (default)
 ./scripts/start-docker-monolithic.sh
 
-# Layered mode with HTTP
+# Layered mode with HTTP (controller on port 8090)
 COMMUNICATION_PROTOCOL=http ./scripts/start-layered.sh
 
 # Layered mode with gRPC
@@ -511,9 +510,37 @@ Key environment variables:
 | `DATABASE_URL` | MySQL connection URL | `jdbc:mysql://localhost:3306/arcana_cloud` |
 | `REDIS_HOST` | Redis host | `localhost` |
 | `JWT_SECRET` | JWT signing secret. Required, at least 32 characters; the application does not start without it or with an example value (`openssl rand -hex 32`). With the `dev` profile it is optional: a random secret is used and sessions end at restart | - |
-| `GRPC_CLIENT_TLS_ENABLED` | Enable TLS for gRPC | `false` |
+| `GRPC_CLIENT_TLS_ENABLED` | Encrypt every gRPC call to the next layer; the called layer needs a certificate too, see below | `false` |
 
 See `application.properties` for full configuration options.
+
+### gRPC with TLS
+
+Set this on the calling layers (controller, and service with `REPOSITORY_MODE=grpc`):
+
+```bash
+GRPC_CLIENT_TLS_ENABLED=true
+GRPC_CLIENT_TLS_TRUST_CERT_PATH=/certs/ca.crt        # empty: the trust store of the JVM
+GRPC_CLIENT_TLS_CLIENT_CERT_PATH=/certs/client.crt   # mTLS only
+GRPC_CLIENT_TLS_CLIENT_KEY_PATH=/certs/client.key    # mTLS only
+```
+
+and this on the called layers (service, repository):
+
+```bash
+SPRING_SSL_BUNDLE_PEM_GRPC_KEYSTORE_CERTIFICATE=file:/certs/server.crt
+SPRING_SSL_BUNDLE_PEM_GRPC_KEYSTORE_PRIVATEKEY=file:/certs/server.key
+SPRING_SSL_BUNDLE_PEM_GRPC_TRUSTSTORE_CERTIFICATE=file:/certs/ca.crt
+SPRING_GRPC_SERVER_SSL_BUNDLE=grpc
+SPRING_GRPC_SERVER_SSL_CLIENTAUTH=require            # mTLS only
+```
+
+With TLS on, a caller refuses a plaintext server, a certificate of an unknown CA and a certificate for another
+host name, and it does not start when a configured file is missing. It never falls back to plaintext.
+The certificates are read at start-up; restart the layer after renewing them.
+
+These settings do not affect `COMMUNICATION_PROTOCOL=http`: HTTP calls between the layers are encrypted only
+when `SERVICE_HTTP_URL` is an `https://` address whose certificate the JVM trusts.
 
 ## Project Structure
 

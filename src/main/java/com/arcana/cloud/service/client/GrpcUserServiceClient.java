@@ -23,23 +23,19 @@ import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.grpc.ManagedChannel;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-import io.grpc.ManagedChannelBuilder;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 @Service
@@ -49,42 +45,19 @@ import java.util.function.Supplier;
 @Slf4j
 public class GrpcUserServiceClient implements UserService {
 
-    @Value("${service.grpc.url:localhost:9090}")
-    private String serviceUrl;
-
-    @Value("${grpc.client.shutdown-timeout-seconds:5}")
-    private long shutdownTimeoutSeconds;
-
-    private ManagedChannel channel;
-    private UserServiceGrpc.UserServiceBlockingStub stub;
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+
+    private final UserServiceGrpc.UserServiceBlockingStub stub;
 
     @Autowired(required = false)
     private CircuitBreaker userServiceCircuitBreaker;
 
-    @PostConstruct
-    public void init() {
-        log.info("Initializing gRPC client for service URL: {}", serviceUrl);
-        this.channel = ManagedChannelBuilder.forTarget(serviceUrl)
-            .usePlaintext()
-            .build();
-        this.stub = UserServiceGrpc.newBlockingStub(channel);
-
-        if (userServiceCircuitBreaker != null) {
-            log.info("Circuit Breaker enabled for User Service");
-        }
-    }
-
-    @PreDestroy
-    public void shutdown() {
-        if (channel != null && !channel.isShutdown()) {
-            try {
-                channel.shutdown().awaitTermination(shutdownTimeoutSeconds, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                channel.shutdownNow();
-            }
-        }
+    /**
+     * Uses the channel of {@link com.arcana.cloud.config.GrpcConfig}, which applies the TLS settings
+     * ({@code grpc.client.tls.*}) and closes the channel at shutdown.
+     */
+    public GrpcUserServiceClient(@Qualifier("serviceChannel") ManagedChannel serviceChannel) {
+        this.stub = UserServiceGrpc.newBlockingStub(serviceChannel);
     }
 
     @Override

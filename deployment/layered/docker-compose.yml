@@ -39,11 +39,12 @@ services:
   repository:
     build:
       context: ../..
-      dockerfile: deployment/layered/Dockerfile.repository
+      dockerfile: Dockerfile
     container_name: arcana-repository
     environment:
       DEPLOYMENT_MODE: layered
       DEPLOYMENT_LAYER: repository
+      SPRING_FLYWAY_ENABLED: "true"
       SERVER_PORT: 8082
       SPRING_GRPC_SERVER_PORT: 9091
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/arcana_cloud?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
@@ -66,12 +67,19 @@ services:
   service:
     build:
       context: ../..
-      dockerfile: deployment/layered/Dockerfile.service
+      dockerfile: Dockerfile
     container_name: arcana-service
     environment:
       DEPLOYMENT_MODE: layered
       DEPLOYMENT_LAYER: service
       COMMUNICATION_PROTOCOL: grpc
+      # Users come from the repository layer; tokens stay in the database of the service layer
+      REPOSITORY_MODE: grpc
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/arcana_cloud?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: arcana
+      SPRING_DATASOURCE_PASSWORD: arcana_pass
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_FLYWAY_ENABLED: "false"
       SERVER_PORT: 8081
       SPRING_GRPC_SERVER_PORT: 9090
       REPOSITORY_GRPC_URL: repository:9091
@@ -87,12 +95,17 @@ services:
   controller:
     build:
       context: ../..
-      dockerfile: deployment/layered/Dockerfile.controller
+      dockerfile: Dockerfile
     container_name: arcana-controller
     environment:
       DEPLOYMENT_MODE: layered
       DEPLOYMENT_LAYER: controller
       COMMUNICATION_PROTOCOL: grpc
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/arcana_cloud?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: arcana
+      SPRING_DATASOURCE_PASSWORD: arcana_pass
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_FLYWAY_ENABLED: "false"
       SERVER_PORT: 8080
       SERVICE_GRPC_URL: service:9090
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (openssl rand -hex 32)}

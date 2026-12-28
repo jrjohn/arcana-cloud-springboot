@@ -69,13 +69,16 @@ claims:
     tests:
       - src/test/java/com/arcana/cloud/controller/AuthControllerExtendedTest.java
   - id: grpc-tls
-    readme: "TLS/mTLS gRPC"
+    readme: "TLS/mTLS gRPC between all layers, off by default"
     wired:
+      - serviceChannel
       - repositoryChannel
     tests:
+      - src/test/java/com/arcana/cloud/service/client/GrpcClientTlsTest.java
+      - src/test/java/com/arcana/cloud/integration/LayeredGrpcMutualTlsTest.java
       - src/test/java/com/arcana/cloud/config/GrpcConfigTlsTest.java
   - id: circuit-breaker
-    readme: "Resilience4j Circuit Breaker on the layered gRPC clients"
+    readme: "Resilience4j Circuit Breaker on the gRPC clients of the controller layer"
     wired:
       - authServiceCircuitBreaker
       - userServiceCircuitBreaker

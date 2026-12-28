@@ -5,6 +5,8 @@ import com.arcana.cloud.dto.request.LoginRequest;
 import com.arcana.cloud.exception.ServiceUnavailableException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.grpc.ManagedChannel;
+import io.grpc.ManagedChannelBuilder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +27,7 @@ class GrpcAuthServiceClientCircuitBreakerTest {
 
     private GrpcAuthServiceClient client;
     private CircuitBreaker breaker;
+    private ManagedChannel channel;
 
     @BeforeEach
     void setUp() {
@@ -39,15 +42,14 @@ class GrpcAuthServiceClientCircuitBreakerTest {
         CircuitBreakerRegistry registry = config.circuitBreakerRegistry();
         breaker = config.authServiceCircuitBreaker(registry);
 
-        client = new GrpcAuthServiceClient();
-        ReflectionTestUtils.setField(client, "serviceUrl", "localhost:1");
+        channel = ManagedChannelBuilder.forTarget("localhost:1").usePlaintext().build();
+        client = new GrpcAuthServiceClient(channel);
         ReflectionTestUtils.setField(client, "authServiceCircuitBreaker", breaker);
-        client.init();
     }
 
     @AfterEach
     void tearDown() {
-        client.shutdown();
+        channel.shutdownNow();
     }
 
     @Test
