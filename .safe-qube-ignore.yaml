@@ -1,0 +1,9 @@
+ignore:
+  - id: GHSA-j78m-9g88-c867
+    path: gradle/libs.versions.toml
+    reason: >-
+      jjwt-impl 0.13.0 decompresses encrypted tokens (JWE) without a size limit; there is no fixed
+      release yet. Not reachable here: JwtTokenProvider, the only user of jjwt, gives the parser no
+      decryption key, and a signed token is decompressed only after its signature was verified.
+      JwtTokenProviderCompressedTokenTest proves both. On expiry, look for a fixed release first.
+    expires: 2027-03-31
