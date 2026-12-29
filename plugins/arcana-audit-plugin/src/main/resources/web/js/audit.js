@@ -11,6 +11,18 @@
 
     const API_BASE = '/api/v1/ext/com.arcana.plugin.audit';
 
+    const HTML_ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+    /**
+     * Makes a value safe to put into HTML. Audit entries hold text that users chose, such as
+     * their user name, so every value goes through here before it reaches innerHTML.
+     * @param {*} value - Any value
+     * @returns {string} - Text that the browser shows and never runs
+     */
+    ArcanaAudit.escapeHtml = function(value) {
+        return String(value ?? '').replace(/[&<>"']/g, c => HTML_ENTITIES[c]);
+    };
+
     /**
      * Fetches recent audit entries.
      * @param {number} limit - Maximum entries to return
@@ -39,7 +51,8 @@
      * @returns {Promise<Array>} - Array of audit entries
      */
     ArcanaAudit.getEntityHistory = async function(entityType, entityId) {
-        const response = await fetch(`${API_BASE}/entities/${entityType}/${entityId}`);
+        const response = await fetch(
+            `${API_BASE}/entities/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`);
         const data = await response.json();
         return data.success ? data.data : [];
     };
@@ -67,19 +80,19 @@
                     </div>
                     <div class="audit-stats">
                         <div class="audit-stat-card today">
-                            <div class="audit-stat-value">${stats.todayCount}</div>
+                            <div class="audit-stat-value">${this.escapeHtml(stats.todayCount)}</div>
                             <div class="audit-stat-label">Today</div>
                         </div>
                         <div class="audit-stat-card week">
-                            <div class="audit-stat-value">${stats.thisWeekCount}</div>
+                            <div class="audit-stat-value">${this.escapeHtml(stats.thisWeekCount)}</div>
                             <div class="audit-stat-label">This Week</div>
                         </div>
                         <div class="audit-stat-card month">
-                            <div class="audit-stat-value">${stats.thisMonthCount}</div>
+                            <div class="audit-stat-value">${this.escapeHtml(stats.thisMonthCount)}</div>
                             <div class="audit-stat-label">This Month</div>
                         </div>
                         <div class="audit-stat-card total">
-                            <div class="audit-stat-value">${stats.totalCount}</div>
+                            <div class="audit-stat-value">${this.escapeHtml(stats.totalCount)}</div>
                             <div class="audit-stat-label">Total</div>
                         </div>
                     </div>
@@ -107,12 +120,12 @@
 
             const rows = entries.map(entry => `
                 <tr>
-                    <td class="audit-timestamp">${this.formatTimestamp(entry.timestamp)}</td>
-                    <td><span class="audit-action ${this.getActionClass(entry.action)}">${entry.action}</span></td>
-                    <td>${entry.entityType || '-'}</td>
-                    <td>${entry.username || 'System'}</td>
-                    <td><span class="audit-result ${entry.result.toLowerCase()}">${entry.result}</span></td>
-                    <td>${entry.details || '-'}</td>
+                    <td class="audit-timestamp">${this.escapeHtml(this.formatTimestamp(entry.timestamp))}</td>
+                    <td><span class="audit-action ${this.getActionClass(entry.action)}">${this.escapeHtml(entry.action)}</span></td>
+                    <td>${this.escapeHtml(entry.entityType || '-')}</td>
+                    <td>${this.escapeHtml(entry.username || 'System')}</td>
+                    <td><span class="audit-result ${this.escapeHtml(entry.result.toLowerCase())}">${this.escapeHtml(entry.result)}</span></td>
+                    <td>${this.escapeHtml(entry.details || '-')}</td>
                 </tr>
             `).join('');
 

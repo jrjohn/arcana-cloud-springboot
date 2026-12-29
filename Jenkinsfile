@@ -86,6 +86,7 @@ pipeline {
 
         stage("Unit Tests") {
             steps {
+                sh 'node --test plugins/arcana-audit-plugin/src/test/js/audit.test.mjs'
                 sh '''
                     trap 'docker rm -fv springboot-app-test-${BUILD_NUMBER} >/dev/null 2>&1 || true; docker compose -f docker-compose.test.yml down -v --remove-orphans -t 1 || true' EXIT
                     trap 'exit 143' TERM INT HUP
