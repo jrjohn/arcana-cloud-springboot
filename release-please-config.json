@@ -2,7 +2,37 @@
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "packages": {
     ".": {
-      "release-type": "simple"
+      "release-type": "simple",
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "deployment/kubernetes/controller-deployment-http.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "deployment/kubernetes/controller-deployment.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "deployment/kubernetes/java-deployments.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "deployment/kubernetes/java-layered-deployments.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "deployment/kubernetes/repository-deployment.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "deployment/kubernetes/service-deployment-http.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "deployment/kubernetes/service-deployment.yaml"
+        }
+      ]
     }
   }
 }
