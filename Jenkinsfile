@@ -20,7 +20,8 @@ pipeline {
         // PR builds: a newer push aborts the older build (frees executors + locks; Renovate PRs stacked 5 builds 2026-12-09).
         // main / release branches: abortPrevious=false -> queue, never cut a release/sign/push midway.
         disableConcurrentBuilds(abortPrevious: env.CHANGE_ID != null)
-        lock('ci-heavy-build')  // serialize whole pipeline across ALL branches: host RAM can't run concurrent springboot builds (testcontainers MySQL OOM -> exit124 rebuild loop, 2026-06-29)
+        // main goes before every PR of all repos that share this lock; equal priority: first come, first served
+        lock(resource: 'ci-heavy-build', priority: env.BRANCH_NAME == 'main' ? 2 : 0)  // serialize whole pipeline across ALL branches: host RAM can't run concurrent springboot builds (testcontainers MySQL OOM -> exit124 rebuild loop, 2026-06-29)
         // After the lock: options nest in this order, so waiting for the lock does not count.
         // Only a backstop for what the limit of the stage "Build" does not cover: the wait for an
         // executor (this build holds the lock meanwhile), the checkout and `post`.
