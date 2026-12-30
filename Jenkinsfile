@@ -16,14 +16,15 @@ pipeline {
     agent none
 
     options {
-        // timeout moved into the "Pipeline" wrapper stage below (after the
-        // ci-heavy-build lock is acquired) so lock-wait does NOT count
-        // toward it; raised 90 -> 150min for slow contended runs (2026-07-02)
         buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '1'))
         // PR builds: a newer push aborts the older build (frees executors + locks; Renovate PRs stacked 5 builds 2026-12-09).
         // main / release branches: abortPrevious=false -> queue, never cut a release/sign/push midway.
         disableConcurrentBuilds(abortPrevious: env.CHANGE_ID != null)
         lock('ci-heavy-build')  // serialize whole pipeline across ALL branches: host RAM can't run concurrent springboot builds (testcontainers MySQL OOM -> exit124 rebuild loop, 2026-06-29)
+        // After the lock: options nest in this order, so waiting for the lock does not count.
+        // Only a backstop for what the limit of the stage "Build" does not cover: the wait for an
+        // executor (this build holds the lock meanwhile), the checkout and `post`.
+        timeout(time: 12, unit: 'HOURS')
         timestamps()
     }
 
@@ -36,10 +37,14 @@ pipeline {
 
     stages {
       stage("Pipeline") {
-        // timeout wraps only execution; the pipeline-level lock('ci-heavy-build')
-        // is acquired before this stage, so time spent waiting for the lock is excluded.
-        options { timeout(time: 150, unit: 'MINUTES') }
         agent any
+        stages {
+        // The time limit is on this inner stage because a stage applies its options before it gets its
+        // agent: next to `agent`, or in the options at the top, it also counts the wait for a free
+        // executor. On 2026-12-28 a build spent two of its three hours waiting like that.
+        // Raised 90 -> 150 min for slow contended runs (2026-07-02).
+        stage("Build") {
+        options { timeout(time: 150, unit: 'MINUTES') }
         stages {
         stage("Checkout") {
             steps {
@@ -81,13 +86,16 @@ pipeline {
 
         stage("Unit Tests") {
             steps {
+                sh 'node --test plugins/arcana-audit-plugin/src/test/js/audit.test.mjs'
                 sh '''
-                    docker rm -f springboot-app-test-${BUILD_NUMBER} 2>/dev/null || true
+                    trap 'docker rm -fv springboot-app-test-${BUILD_NUMBER} >/dev/null 2>&1 || true; docker compose -f docker-compose.test.yml down -v --remove-orphans -t 1 || true' EXIT
+                    trap 'exit 143' TERM INT HUP
+                    docker rm -fv springboot-app-test-${BUILD_NUMBER} 2>/dev/null || true
                     docker compose -f docker-compose.test.yml run --build --name springboot-app-test-${BUILD_NUMBER} test
                     RC=$?
                     mkdir -p build/reports
                     docker cp springboot-app-test-${BUILD_NUMBER}:/app/build/reports/. build/reports/ 2>/dev/null || true
-                    docker rm -f springboot-app-test-${BUILD_NUMBER} 2>/dev/null || true
+                    docker rm -fv springboot-app-test-${BUILD_NUMBER} 2>/dev/null || true
                     exit $RC
                 '''
             }
@@ -101,11 +109,12 @@ pipeline {
                 sh '''
                     export CI_JWT_SECRET="$(openssl rand -hex 32)"
                     export INTERNAL_SERVICE_TOKEN="$(openssl rand -hex 32)"
-                    docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true
-                    docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true
+                    # `down` needs it too: without an image compose rejects the file and removes nothing
+                    export SPRINGBOOT_IMAGE="${IMAGE_TAG}:build-${BUILD_NUMBER}"
+                    docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml down -v --remove-orphans || true
+                    docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml down -v --remove-orphans || true
                     docker rm -f arcana-ci-mysql-http arcana-ci-redis-http arcana-ci-service-http arcana-ci-controller-http arcana-ci-mysql-grpc arcana-ci-redis-grpc arcana-ci-repository-grpc arcana-ci-service-grpc arcana-ci-controller-grpc 2>/dev/null || true
-                    SPRINGBOOT_IMAGE="${IMAGE_TAG}:build-${BUILD_NUMBER}" \
-                        docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml up -d
+                    docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml up -d
                     JENKINS_ID=$(hostname)
                     docker network connect arcana-ci-http-net $JENKINS_ID 2>/dev/null || true
                     bash scripts/integration-smoke-test.sh http://arcana-ci-controller-http:8090 http 180
@@ -131,7 +140,12 @@ pipeline {
             post {
                 always {
                     dir('deployment/layered') {
-                        sh 'CI_JWT_SECRET=unused INTERNAL_SERVICE_TOKEN=unused docker compose -p arcana-ci-http -f docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true'
+                        sh '''
+                            # A failed smoke test leaves Jenkins on this network, and then it cannot be removed
+                            docker network disconnect arcana-ci-http-net "$(hostname)" 2>/dev/null || true
+                            SPRINGBOOT_IMAGE=unused CI_JWT_SECRET=unused INTERNAL_SERVICE_TOKEN=unused \
+                                docker compose -p arcana-ci-http -f docker-compose-ci-http.yml down -v --remove-orphans || true
+                        '''
                     }
                 }
             }
@@ -145,11 +159,12 @@ pipeline {
                 sh '''
                     export CI_JWT_SECRET="$(openssl rand -hex 32)"
                     export INTERNAL_SERVICE_TOKEN="$(openssl rand -hex 32)"
-                    docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml down -v --remove-orphans 2>/dev/null || true
-                    docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true
+                    # `down` needs it too: without an image compose rejects the file and removes nothing
+                    export SPRINGBOOT_IMAGE="${IMAGE_TAG}:build-${BUILD_NUMBER}"
+                    docker compose -p arcana-ci-http -f deployment/layered/docker-compose-ci-http.yml down -v --remove-orphans || true
+                    docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml down -v --remove-orphans || true
                     docker rm -f arcana-ci-mysql-http arcana-ci-redis-http arcana-ci-service-http arcana-ci-controller-http arcana-ci-mysql-grpc arcana-ci-redis-grpc arcana-ci-repository-grpc arcana-ci-service-grpc arcana-ci-controller-grpc 2>/dev/null || true
-                    SPRINGBOOT_IMAGE="${IMAGE_TAG}:build-${BUILD_NUMBER}" \
-                        docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml up -d
+                    docker compose -p arcana-ci-grpc -f deployment/layered/docker-compose-ci-grpc.yml up -d
                     JENKINS_ID=$(hostname)
                     docker network connect arcana-ci-grpc-net $JENKINS_ID 2>/dev/null || true
                     bash scripts/integration-smoke-test.sh http://arcana-ci-controller-grpc:8090 grpc 270
@@ -159,7 +174,12 @@ pipeline {
             post {
                 always {
                     dir('deployment/layered') {
-                        sh 'CI_JWT_SECRET=unused INTERNAL_SERVICE_TOKEN=unused docker compose -p arcana-ci-grpc -f docker-compose-ci-grpc.yml down -v --remove-orphans 2>/dev/null || true'
+                        sh '''
+                            # A failed smoke test leaves Jenkins on this network, and then it cannot be removed
+                            docker network disconnect arcana-ci-grpc-net "$(hostname)" 2>/dev/null || true
+                            SPRINGBOOT_IMAGE=unused CI_JWT_SECRET=unused INTERNAL_SERVICE_TOKEN=unused \
+                                docker compose -p arcana-ci-grpc -f docker-compose-ci-grpc.yml down -v --remove-orphans || true
+                        '''
                     }
                 }
             }
@@ -251,6 +271,8 @@ pipeline {
                     def sqRc = sh(returnStatus: true, script: """
                         SQ="arcana-safe-qube-\$(printf '%s' "\${BRANCH_NAME}-\${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
                         trap 'docker rm -fv "\$SQ" >/dev/null 2>&1 || true' EXIT
+                        # sh skips the EXIT trap when Jenkins stops the step (abort, timeout): make TERM a normal exit
+                        trap 'exit 143' TERM INT HUP
                         docker rm -fv "\$SQ" 2>/dev/null || true
                         # Pinned in tools/safe-qube.version; NO :latest fallback (an unpinned image would
                         # change the verdict without a commit here).
@@ -300,7 +322,9 @@ pipeline {
                     # at once used the same name and one's `docker rm -f` deleted the other's container
                     # (arcana-ios PR-14/PR-15, 2026-09-30: "destination ...:/src must be a directory").
                     AQ="arcana-arch-qube-springboot-$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
-                    docker rm -f "$AQ" 2>/dev/null || true
+                    trap 'docker rm -fv "$AQ" >/dev/null 2>&1 || true' EXIT
+                    trap 'exit 143' TERM INT HUP
+                    docker rm -fv "$AQ" 2>/dev/null || true
                     # Version pinned in tools/arch-qube.version (shared with tools/arch-check.sh).
                     # ghcr.io first (public, multi-arch), then arcana.boo. NO :latest fallback:
                     # an unpinned image changes the verdict without a commit in this repo.
@@ -324,7 +348,7 @@ pipeline {
                     set -e
                     mkdir -p arch-qube-reports
                     docker cp "$AQ":/output/. arch-qube-reports/ 2>/dev/null || true
-                    docker rm -f "$AQ" 2>/dev/null || true
+                    docker rm -fv "$AQ" 2>/dev/null || true
                     exit $AQ_RC
                 '''
             }
@@ -375,7 +399,8 @@ pipeline {
                                 echo "signing $REF"
                                 # cosign image is distroless (no shell) and this DinD agent has no
                                 # workspace bind mounts: ship the key in as a tar via docker cp.
-                                KD=$(mktemp -d); trap 'rm -rf "$KD"' EXIT
+                                KD=$(mktemp -d); C=; trap 'rm -rf "$KD"; [ -z "$C" ] || docker rm -fv "$C" >/dev/null 2>&1 || true' EXIT
+                                trap 'exit 143' TERM INT HUP
                                 mkdir "$KD/k"; cp "$COSIGN_KEY_FILE" "$KD/k/cosign.key"; chmod 755 "$KD/k"; chmod 644 "$KD/k/cosign.key"
                                 cp deployment/cosign.pub "$KD/k/cosign.pub"; chmod 644 "$KD/k/cosign.pub"
                                 cosign() {
@@ -407,6 +432,8 @@ pipeline {
                     sh "bash /data/projects/_scripts/arch-qube-metrics.sh \$(pwd) arcana-cloud-springboot || true"
                 }
             }
+        }
+        }
         }
         }
       // post runs on the stage's executor (its sh steps need a node; top-level has none)

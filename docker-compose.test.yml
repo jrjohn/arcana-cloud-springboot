@@ -5,6 +5,11 @@ services:
       dockerfile: Dockerfile.ci
       target: builder
     working_dir: /app
+    # Gradle daemon (2 GB heap, gradle.properties) plus one test JVM (maxParallelForks = 1).
+    # Above the limit this container fails, not the CI host; no swap. The MySQL and MongoDB
+    # containers that the tests start are siblings on the host and do not count here.
+    mem_limit: 5g
+    memswap_limit: 5g
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     networks:

@@ -63,7 +63,33 @@ echo "▶ [1/6] Creating Kind cluster '${CLUSTER}'..."
 # Pre-cleanup: disconnect Jenkins from stale kind network and remove it
 # to avoid conflicts with new cluster creation
 docker network disconnect kind "${JENKINS_CONTAINER}" 2>/dev/null || true
-kind create cluster --name "${CLUSTER}" --wait 120s
+# This cluster is thrown away after the test, so etcd need not wait for the disk: on a busy
+# host its fsync takes so long that kubeadm times out. Never do this where data must survive.
+# extraArgs is a map in the kubeadm API v1beta3 and a list from v1beta4 on; kind applies the
+# patch whose apiVersion its node image uses and skips the other one without a word, hence
+# the check after the creation.
+kind create cluster --name "${CLUSTER}" --wait 120s --config - <<'EOF'
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+kubeadmConfigPatches:
+  - |
+    apiVersion: kubeadm.k8s.io/v1beta3
+    kind: ClusterConfiguration
+    etcd:
+      local:
+        extraArgs:
+          unsafe-no-fsync: "true"
+  - |
+    apiVersion: kubeadm.k8s.io/v1beta4
+    kind: ClusterConfiguration
+    etcd:
+      local:
+        extraArgs:
+          - name: unsafe-no-fsync
+            value: "true"
+EOF
+docker exec "${CLUSTER}-control-plane" grep -q -- --unsafe-no-fsync=true /etc/kubernetes/manifests/etcd.yaml \
+    || echo "WARNING: etcd still waits for fsync (kubeadm API changed?)"
 
 # Jenkins runs inside Docker on a different network from the Kind cluster.
 # Connect Jenkins container to the 'kind' network so it can reach the
