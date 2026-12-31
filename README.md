@@ -433,6 +433,9 @@ The images contain the JAR built in step 2.
 # Monolithic mode (default)
 ./scripts/start-docker-monolithic.sh
 
+# Stop it before you start the layered mode with gRPC: same ports and container names
+docker compose -p monolithic down
+
 # Layered mode with HTTP (controller on port 8090)
 COMMUNICATION_PROTOCOL=http ./scripts/start-layered.sh
 

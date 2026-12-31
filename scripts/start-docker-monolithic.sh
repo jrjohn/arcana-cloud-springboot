@@ -12,7 +12,7 @@ echo "Building and starting services..."
 # .env at the repository root holds JWT_SECRET (see .env.example)
 ENV_FILE=()
 if [ -f ../../.env ]; then ENV_FILE=(--env-file ../../.env); fi
-docker-compose ${ENV_FILE[@]+"${ENV_FILE[@]}"} up --build -d
+docker compose ${ENV_FILE[@]+"${ENV_FILE[@]}"} up --build -d
 
 echo "Services started successfully!"
 echo ""
@@ -23,5 +23,5 @@ echo "  - Redis:       localhost:6379"
 echo ""
 echo "API Documentation: http://localhost:8080/swagger-ui.html"
 echo ""
-echo "To view logs: docker-compose logs -f"
-echo "To stop: docker-compose down"
+echo "To view logs: docker compose -p monolithic logs -f"
+echo "To stop: docker compose -p monolithic down"
