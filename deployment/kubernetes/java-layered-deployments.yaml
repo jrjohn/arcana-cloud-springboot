@@ -75,7 +75,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: app
-        image: arcana-cloud-java:1.4.46 # x-release-please-version
+        image: arcana-cloud-java:1.5.0 # x-release-please-version
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -162,7 +162,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: app
-        image: arcana-cloud-java:1.4.46 # x-release-please-version
+        image: arcana-cloud-java:1.5.0 # x-release-please-version
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
