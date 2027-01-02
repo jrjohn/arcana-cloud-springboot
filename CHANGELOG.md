@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.5.0](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.46...v1.5.0) (2027-01-02)
+
+
+### Features
+
+* run trusted plugins, check plugin versions and refresh CORS from a config server ([#615](https://github.com/jrjohn/arcana-cloud-springboot/issues/615)) ([448d04a](https://github.com/jrjohn/arcana-cloud-springboot/commit/448d04a994cf03e76a00e686c687c36a9cde49d7))
+
+
+### Bug Fixes
+
+* **deps:** update dependency @hookform/resolvers to v7.1.0 ([#613](https://github.com/jrjohn/arcana-cloud-springboot/issues/613)) ([ecde326](https://github.com/jrjohn/arcana-cloud-springboot/commit/ecde3269014c3f5bc7020a7eee313026d6b88bde))
+* **deps:** update dependency @hookform/resolvers to v7.1.2 ([#624](https://github.com/jrjohn/arcana-cloud-springboot/issues/624)) ([b8434cd](https://github.com/jrjohn/arcana-cloud-springboot/commit/b8434cdf535301684268e21749e6e37ec392a3b8))
+* **grpc:** use TLS for every internal gRPC client ([#618](https://github.com/jrjohn/arcana-cloud-springboot/issues/618)) ([a7beeb4](https://github.com/jrjohn/arcana-cloud-springboot/commit/a7beeb45265e46757bdfc2dab1dbcaa28e84ce3d))
+* **security:** require a signing secret at start-up ([#614](https://github.com/jrjohn/arcana-cloud-springboot/issues/614)) ([3b9c8c3](https://github.com/jrjohn/arcana-cloud-springboot/commit/3b9c8c3809af1852c4d7f5861959ba83477a3de1))
+* **security:** the audit pages show entries as text, fixed image versions ([#623](https://github.com/jrjohn/arcana-cloud-springboot/issues/623)) ([637e58d](https://github.com/jrjohn/arcana-cloud-springboot/commit/637e58d2414328cca45ee7bf35dd3b9e5e60b3aa))
+* start scripts with docker compose v2, main first in the build queue ([#625](https://github.com/jrjohn/arcana-cloud-springboot/issues/625)) ([48dfe9b](https://github.com/jrjohn/arcana-cloud-springboot/commit/48dfe9ba51a7bb5cf0fad0f311e7b58291d45b71))
+
 ## [1.4.46](https://github.com/jrjohn/arcana-cloud-springboot/compare/v1.4.45...v1.4.46) (2026-12-25)
 
 
